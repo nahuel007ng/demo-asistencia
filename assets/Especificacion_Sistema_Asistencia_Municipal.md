@@ -7,7 +7,7 @@
 
 La compatibilidad de la rotación de 15 s tiene resultados de hardware del 25 de octubre de 2026 en [`results/INFORME.md`](../results/INFORME.md). Qué cierra esa demo, qué deja abierto y cuáles son los pasos siguientes están en [`results/ESTADO.md`](../results/ESTADO.md). Este documento sigue siendo el diseño del sistema.
 
-El trabajo en curso de la app es solo móvil. Las decisiones y las pruebas de API quedan fuera de su criterio. El paso siguiente es una simulación en dispositivos: QR generado en el kiosco con un secreto mock, lector de QR en el receptor y el BLE ya medido, sin validar nada contra un servidor. Ver §11.9.
+El trabajo en curso de la app es solo móvil. Las decisiones y las pruebas de API quedan fuera de su criterio. La simulación del §11.9 ya está en la app. Las conclusiones de la demo, incluida la lectura preliminar del QR, están en [`results/INFORME_FINAL.md`](../results/INFORME_FINAL.md). Este archivo sigue siendo el diseño.
 
 > **Criterio rector:** construir un registro de asistencia **viable, simple, robusto y escalable**, que mejore sustancialmente la operatoria existente. No se pretende una solución infalible ni introducir controles que generen más incidencias que beneficios.
 >
@@ -531,7 +531,7 @@ La evidencia debe quedar por combinación de **emisor / receptor / protocolo / v
 
 Estas decisiones siguen abiertas. Salvo el ensayo en dispositivos del §11.9, quedan fuera del criterio de la app móvil: no hay que cerrarlas para probar el QR y el BLE en los teléfonos, y este trabajo no las resuelve con el equipo de API.
 
-1. **Compatibilidad real:** la rotación BLE de 15 s ya tiene una muestra parcial (§11.6). Falta ver el mismo flujo con QR en esos dispositivos. Otros modelos, otros locales y la sesión de horas siguen pendientes y fuera de la etapa actual.
+1. **Compatibilidad real:** la rotación BLE de 15 s ya tiene una muestra parcial (§11.6). El 27 de octubre de 2026 el kiosco Android mostró el QR y los receptores Android e iOS lo leyeron; esa pasada no tiene serie. Falta anotar el par QR + BLE junto, y siguen pendientes otros modelos, otros locales y la sesión de horas. El relato está en [`results/INFORME_FINAL.md`](../results/INFORME_FINAL.md).
 2. **Contrato QR/BLE definitivo:** algoritmos, longitudes, codificación, UUID, `step`, tolerancia de borde, versiones, vectores de prueba y comportamiento ante relojes desfasados.
 3. **Reloj del kiosco:** hardware RTC concreto, estrategia de calibración, política de deriva máxima y reacción a reinicio sin hora válida.
 4. **Offline:** representación contractual de captura histórica y de eventos observados, redondeo de `step`, criterio exacto de caducidad de 72 h y vía para casos extemporáneos.
@@ -565,4 +565,4 @@ Este informe sintetiza:
 
 ## Instrucción recomendada para continuar en un chat limpio
 
-> Este Markdown es el documento maestro de referencia del sistema de asistencia municipal. Tomalo como contexto vigente y preservá la diferencia entre **definido**, **propuesto**, **por validar** y **pendiente**. El sistema utiliza QR y BLE rotativos cada 15 segundos, no usa GPS en ninguna etapa, admite kioscos Android fijos/móviles y empleados con Android/iOS, y busca simplicidad y robustez antes que infalibilidad. No conviertas una hipótesis técnica en funcionalidad comprobada. El trabajo de este repositorio es la app móvil: no decidas ni pruebes la API. La etapa actual simula QR y BLE en el dispositivo con un secreto mock (§11.9). El receptor escucha de corrido hasta 15 segundos y corta al primer par válido (§3.2). Si se toman nuevas decisiones, actualizá este documento como fuente de verdad.
+> Este Markdown es el documento maestro de referencia del sistema de asistencia municipal. Tomalo como contexto vigente y preservá la diferencia entre **definido**, **propuesto**, **por validar** y **pendiente**. El sistema utiliza QR y BLE rotativos cada 15 segundos, no usa GPS en ninguna etapa, admite kioscos Android fijos/móviles y empleados con Android/iOS, y busca simplicidad y robustez antes que infalibilidad. No conviertas una hipótesis técnica en funcionalidad comprobada. El trabajo de este repositorio es la app móvil: no decidas ni pruebes la API. La etapa actual simula QR y BLE en el dispositivo con un secreto mock (§11.9). El receptor escucha de corrido hasta 15 segundos y corta al primer par válido (§3.2). Las conclusiones de la demo están en [`results/INFORME_FINAL.md`](../results/INFORME_FINAL.md). Si se toman nuevas decisiones de diseño, actualizá este documento como fuente de verdad.

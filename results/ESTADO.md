@@ -4,6 +4,7 @@ Cierre de la primera demo BLE, 25 de octubre de 2026. Este texto une el diseño 
 
 - Diseño: [`assets/Especificacion_Sistema_Asistencia_Municipal.md`](../assets/Especificacion_Sistema_Asistencia_Municipal.md)
 - Mediciones: [`results/INFORME.md`](INFORME.md)
+- Conclusiones de la demo, incluida la lectura preliminar del QR: [`results/INFORME_FINAL.md`](INFORME_FINAL.md)
 
 ## De dónde sale
 
@@ -25,7 +26,7 @@ Este repositorio lo lleva quien hace la app móvil. Las decisiones y las pruebas
 
 Lo que hay que validar ahora es el funcionamiento en los dispositivos. Con las pruebas BLE ya hechas alcanza para sumar el QR al flujo y seguir midiendo en hardware. No hace falta cerrar antes el contrato con el servidor, el enrolamiento, las 72 horas ni la operación de las sedes.
 
-La etapa siguiente es una simulación dentro de la app:
+La simulación dentro de la app es:
 
 - El modo kiosco, solo Android, tiene un secreto mock de laboratorio. Con ese secreto genera el QR y el BLE de la ventana de 15 segundos. Los dos valores son distintos. El secreto no es el de un kiosco municipal y no se provisiona contra ningún servidor.
 - El modo receptor, Android e iOS, lee el QR con la cámara y captura el BLE propio. No llama a la red.
@@ -35,7 +36,7 @@ La etapa siguiente es una simulación dentro de la app:
 
 Es el laboratorio nativo que la especificación pide en el §11 antes de afirmar compatibilidad. Android emite y recibe. iOS solo recibe. La demo ya medida usa como identificador el índice de la ventana UTC, el mismo en los dos teléfonos, para clasificar cada paquete sin criptografía.
 
-No es la aplicación de asistencia del municipio. No hay usuarios, base municipal ni llamada a una API. El QR y el secreto mock están en la app: el kiosco Android los muestra y el receptor, Android o iOS, ficha contra el mock del teléfono. Falta la pasada en los dispositivos.
+No es la aplicación de asistencia del municipio. No hay usuarios, base municipal ni llamada a una API. El QR y el secreto mock están en la app: el kiosco Android los muestra y el receptor, Android o iOS, ficha contra el mock del teléfono. El 27 de octubre de 2026 el QR se vio en el kiosco Android y lo leyeron el receptor Android y el iOS. Esa pasada no tiene serie ni exportación. El relato está en [`INFORME_FINAL.md`](INFORME_FINAL.md).
 
 ## Qué cerró la demo
 
@@ -136,4 +137,4 @@ En Android el modo Kiosco está en el emisor. Deja la radio en BLE propio, Reini
 1. Hecho en la app: el kiosco Android genera el QR y el BLE con el secreto mock, y reinicia el anuncio en cada ventana de 15 segundos.
 2. Hecho en la app: el receptor de Android y el de iOS leen el QR junto con el BLE propio.
 3. Hecho en Kotlin y en Swift, contra `protocol/fixtures/simulation.json`, antes de abrir la cámara. En esta máquina corrió `:core:test`. Los XCTest de Swift quedaron escritos y no se ejecutaron: no hay Mac.
-4. Probar en los dispositivos que ya se usaron: el kiosco muestra un QR que rota, el receptor escucha hasta 15 segundos, corta al primer par válido y, si el techo se cumple, ofrece reintentar y después sugiere la asistencia asistida. Sin red. Los relojes tienen que estar a menos de unos 15 segundos.
+4. Lectura preliminar del 27 de octubre de 2026: el kiosco Android mostró el QR y los receptores Android e iOS lo leyeron. No hay serie contada ni exportación de esa pasada. Sigue pendiente anotar el par QR + BLE en un mismo gesto, el corte al primer par válido, el reintento y la sugerencia de asistencia asistida, con los relojes a menos de unos 15 segundos. El relato está en [`INFORME_FINAL.md`](INFORME_FINAL.md).

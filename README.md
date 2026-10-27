@@ -2,7 +2,7 @@
 
 Laboratorio nativo del sistema de asistencia del municipio de Catamarca. Mide, en dispositivos físicos, si un identificador BLE que cambia cada 15 segundos se puede emitir desde Android y recibir en Android e iOS durante una fichada corta, con la pantalla encendida.
 
-El diseño del sistema está en [`assets/Especificacion_Sistema_Asistencia_Municipal.md`](assets/Especificacion_Sistema_Asistencia_Municipal.md). Las mediciones del 25 de octubre de 2026 están en [`results/INFORME.md`](results/INFORME.md). El estado del proyecto y los pasos siguientes están en [`results/ESTADO.md`](results/ESTADO.md).
+El diseño del sistema está en [`assets/Especificacion_Sistema_Asistencia_Municipal.md`](assets/Especificacion_Sistema_Asistencia_Municipal.md). Las mediciones del 25 de octubre de 2026 están en [`results/INFORME.md`](results/INFORME.md). Las conclusiones de la demo están en [`results/INFORME_FINAL.md`](results/INFORME_FINAL.md). El estado del proyecto y los pasos siguientes están en [`results/ESTADO.md`](results/ESTADO.md).
 
 Este repositorio es la app de laboratorio, no la aplicación municipal ni la API. La demo ya medida clasifica el BLE con el índice de la ventana UTC. El modo Kiosco suma el QR con un secreto mock. El receptor lee el QR y el BLE, y un mock en el teléfono comprueba el par. No hay llamada a un servidor. El detalle está en [`results/ESTADO.md`](results/ESTADO.md).
 
@@ -24,7 +24,7 @@ AGENTS.md    Instrucciones para quien modifica este repositorio
 android/     Kotlin. :core sin Android, :app con emisor, receptor y pantalla
 ios/         Swift y SwiftUI. Solo receptor. Proyecto Xcode y paquete xtool
 protocol/    Especificación y vectores compartidos
-results/     Informe, estado del proyecto, plan de pruebas y plantillas
+results/     Informe de radio, conclusiones, estado, plan de pruebas y plantillas
 assets/      Especificación del sistema y sesiones exportadas de la demo
 ```
 
