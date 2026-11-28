@@ -7,7 +7,7 @@ struct MunicipalBleLabApp: App {
     var body: some Scene {
         WindowGroup {
             LabScreen(lab: lab)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
         }
     }
 }

@@ -37,6 +37,12 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>helvetica_neue_roman.otf</string>
+		<string>helvetica_neue_medium.otf</string>
+		<string>helvetica_neue_bold.otf</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

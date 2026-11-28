@@ -18,6 +18,10 @@ let package = Package(
             name: "MunicipalBleLab",
             path: "MunicipalBleLab",
             exclude: ["Info.plist", "PrivacyInfo.xcprivacy"],
+            resources: [
+                .process("Fonts"),
+                .process("Assets.xcassets"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v5),
             ]

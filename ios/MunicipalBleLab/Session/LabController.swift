@@ -13,6 +13,7 @@ struct CheckInUi: Equatable {
     var step: Int64?
     var failures = 0
     var startedMonotonic: Int64 = 0
+    var elapsedMs: Int64 = 0
     var ownsScan = false
 }
 
@@ -527,6 +528,9 @@ final class LabController: ObservableObject {
         let identifier = IdentifierSchedule.ofEpoch(now, periodSeconds: period)
         state.secondsRemaining = IdentifierSchedule.secondsRemaining(now, periodSeconds: period)
         state.clockCode = identifier.identifier
+        if state.checkIn.listening {
+            state.checkIn.elapsedMs = monotonicMs() - state.checkIn.startedMonotonic
+        }
         state.summary = stats.summary()
         state.capturePhase = capture?.phase.rawValue ?? CapturePhase.idle.rawValue
         state.captureAttempt = capture?.attempt ?? 0
