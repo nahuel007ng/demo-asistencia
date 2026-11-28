@@ -6,6 +6,8 @@ El diseño del sistema está en [`assets/Especificacion_Sistema_Asistencia_Munic
 
 Este repositorio es la app de laboratorio, no la aplicación municipal ni la API. La demo ya medida clasifica el BLE con el índice de la ventana UTC. El modo Kiosco suma el QR con un secreto mock. El receptor lee el QR y el BLE, y un mock en el teléfono comprueba el par. No hay llamada a un servidor. El detalle está en [`results/ESTADO.md`](results/ESTADO.md).
 
+En Android la app abre en Kiosco, Fichar y Laboratorio. En iOS abre en Fichar y Laboratorio. Laboratorio conserva la medición y la exportación.
+
 El contrato de bytes está en [`protocol/SPEC.md`](protocol/SPEC.md). El procedimiento de campo está en [`results/PLAN_DE_PRUEBAS.md`](results/PLAN_DE_PRUEBAS.md).
 
 ## Alcance del laboratorio
