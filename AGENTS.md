@@ -27,13 +27,11 @@ El GPS no entra en la fichada.
 - Escribe la documentación del proyecto y de entrega en archivos `.md`.
 - Aplica TDD a los cambios de comportamiento. Escribe primero una prueba y comprueba que falla por el motivo esperado. Implementa el cambio mínimo que hace pasar la prueba. Refactoriza con las pruebas en verde.
 - Escribe código sin comentarios. Conserva las directivas que exige el compilador o la herramienta.
-- Usa nombres en inglés que indiquen el propósito de cada variable, función, tipo y módulo. Mantén el mismo término para el mismo concepto.
+- Usa nombres en español que indiquen el propósito de cada variable, función, tipo y módulo. Mantén el mismo término para el mismo concepto.
 
 ## Instrucciones y respuestas
 
-Aplica [ASD-STE100](https://www.asd-ste100.org/STE_downloads.html) a las instrucciones y respuestas en inglés. Usa sus reglas de redacción y su vocabulario aprobado.
-
-En español, aplica los principios equivalentes. Escribe oraciones breves, con una idea por oración y en voz activa. Usa un término por concepto. En un procedimiento, indica la condición antes de la acción. Consulta las [preguntas frecuentes de ASD-STE100](https://www.asd-ste100.org/STE_faq.html).
+Escribe la documentación, las instrucciones y las respuestas en español. Aplica los principios de redacción de [ASD-STE100](https://www.asd-ste100.org/STE_faq.html). Escribe oraciones breves, con una idea por oración y en voz activa. Usa un término por concepto. En un procedimiento, indica la condición antes de la acción.
 
 ## Alcance de la simulación
 
@@ -72,7 +70,7 @@ Set-Location android
 
 No hay Mac. El `.xcodeproj` es el camino en un Mac. xtool no lo compila. La instalación ya hecha en el iPhone 11 usó el paquete SwiftPM con xtool, en Ubuntu 24.04 bajo WSL2. No digas que iOS no se compiló.
 
-No hay Flutter, React Native ni bibliotecas BLE de terceros. `:core` no referencia Android. La pantalla está en español y los identificadores del código en inglés.
+No hay Flutter, React Native ni bibliotecas BLE de terceros. `:core` no referencia Android. La interfaz está en español.
 
 Identificador `dev.municipal.blelab`, versión `0.1.0`. No versiones `android/**/build/`, el APK, `ios/.build/` ni `ios/xtool/*.ipa`.
 
