@@ -2,6 +2,21 @@ import XCTest
 @testable import MunicipalBleLab
 
 final class LabCoreTests: XCTestCase {
+    func testProductionEvidenceMatchesTheSharedVector() throws {
+        let row = try fixture("production-v3.json")
+        let qr = try XCTUnwrap(ProductionEvidence.parse(string(row, "qr")))
+        let codes = try XCTUnwrap(row["ble"] as? [String])
+        let previous = try XCTUnwrap(ProductionEvidence.decode(codes[0], count: 10))
+        let current = try XCTUnwrap(ProductionEvidence.decode(codes[1], count: 10))
+        let other = try XCTUnwrap(ProductionEvidence.decode(string(row, "otherKioskBle"), count: 10))
+        XCTAssertEqual(qr.match(current, qrMillis: 1, bleMillis: 2), int64(row, "window"))
+        XCTAssertEqual(qr.match(previous, qrMillis: 3, bleMillis: 1), qr.step - 1)
+        XCTAssertNil(qr.match(previous, qrMillis: 1, bleMillis: 3))
+        XCTAssertNil(qr.match(current, qrMillis: 1, bleMillis: 15_001))
+        XCTAssertNil(qr.match(other, qrMillis: 1, bleMillis: 2))
+        XCTAssertNil(ProductionEvidence.parse(string(try fixture("simulation.json"), "qr")))
+    }
+
     func testWindowsMatchTheSharedVectors() throws {
         let file = try fixture("windows.json")
         let cases = file["cases"] as? [[String: Any]] ?? []

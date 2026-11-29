@@ -1,0 +1,14 @@
+{
+  "window": 120000000,
+  "kioskId": "kiosco-014",
+  "keyId": "k03",
+  "previousSecret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "currentSecret": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+  "otherKioskBle": "Vo0JNTR-lF4t7A",
+  "qr": "v3|kiosco-014|k03|120000000|bndHeay8fL2jIlHni0Q1CQ|tphX_rNvhChyb4qcVk-UeA|t84pRLcQEoXGu4ux6UU9kQ|cYVhYk3_ADjP8eTO8pW6UQ",
+  "ble": [
+    "qq_LnkLB0Tr7cQ",
+    "4gzmNn6HM1G19g",
+    "vUm8LalQ23J5lA"
+  ]
+}
