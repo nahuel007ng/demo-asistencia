@@ -20,7 +20,7 @@ let package = Package(
             exclude: ["Info.plist", "PrivacyInfo.xcprivacy"],
             resources: [
                 .process("Fonts"),
-                .process("Assets.xcassets"),
+                .copy("isologotipo_catamarca.png"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v5),

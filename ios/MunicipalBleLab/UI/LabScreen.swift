@@ -16,15 +16,15 @@ struct LabScreen: View {
                     CheckInScreen(lab: lab)
                 } else {
                     labBody
+                        .frame(maxWidth: 760)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            MunicipalSectionBar(labels: ["Fichar", "Laboratorio"], selected: tab) { tab = $0 }
-                .padding(.bottom, 8)
+            MunicipalSectionBar(selected: tab) { tab = $0 }
         }
-        .background(MunicipalColors.background.ignoresSafeArea())
+        .background { MunicipalBackdrop().ignoresSafeArea() }
         .foregroundStyle(MunicipalColors.ink)
-        .onAppear { MunicipalFonts.register() }
+        .tint(MunicipalColors.blue)
         .onChange(of: scenePhase, perform: { phase in
             lab.sceneIsActive(phase == .active)
         })

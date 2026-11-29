@@ -4,140 +4,159 @@ import UIKit
 struct CheckInScreen: View {
     @ObservedObject var lab: LabController
 
-    private var phase: String {
-        lab.state.checkIn.listening ? "listening" : (lab.state.checkIn.phase.isEmpty ? "idle" : lab.state.checkIn.phase)
-    }
-
     var body: some View {
-        let fade = UIAccessibility.isReduceMotionEnabled ? 0.0 : 0.25
-        ZStack {
-            if phase == "listening" {
-                listening
-                    .transition(.opacity)
-            } else {
-                result
-                    .transition(.opacity)
-            }
+        if lab.state.checkIn.listening {
+            listening
+        } else {
+            result
         }
-        .animation(.easeOut(duration: fade), value: phase)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(MunicipalColors.background)
     }
 
     private var listening: some View {
-        let check = lab.state.checkIn
-        let elapsed = max(check.elapsedMs, 0)
-        let remainingMs = max(Simulation.checkInLimitMs - elapsed, 0)
-        return ZStack {
-            QrScanner { text in lab.onQrText(text) }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .ignoresSafeArea()
-            ViewfinderFrame()
-                .allowsHitTesting(false)
-            VStack {
-                Spacer()
-                VStack(alignment: .leading, spacing: 12) {
-                Text(CheckInCopy.listening)
-                    .font(MunicipalType.medium(18))
-                    .foregroundStyle(MunicipalColors.ink)
-                statusLine(systemImage: "viewfinder", title: "QR leído", seen: check.qrText != nil)
-                statusLine(systemImage: "dot.radiowaves.left.and.right", title: "Baliza oída", seen: check.bleIdentifier != nil)
-                CountdownRing(
-                    progress: Double(remainingMs) / Double(Simulation.checkInLimitMs),
-                    secondsLabel: String(Int(remainingMs / 1000)),
-                    caption: "segundos para cerrar el par"
-                )
-                .frame(maxWidth: .infinity)
+        GeometryReader { proxy in
+            let wide = proxy.size.width >= 620 && proxy.size.height < proxy.size.width * 0.75
+            let width = max(0, min(wide ? 860 : 520, proxy.size.width - 24))
+            let cameraHeight = min(400, max(120, wide ? proxy.size.height - 24 : proxy.size.height * 0.57))
+            ScrollView {
+                Group {
+                    if wide {
+                        HStack(spacing: 12) {
+                            camera(height: cameraHeight)
+                                .frame(width: (width - 12) * 0.55)
+                            listeningStatus
+                        }
+                    } else {
+                        VStack(spacing: 12) {
+                            camera(height: cameraHeight)
+                            listeningStatus
+                        }
+                    }
                 }
-                .padding(16)
-                .municipalGlass()
-                .padding(16)
+                .frame(width: width)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
             }
         }
+    }
+
+    private func camera(height: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        return QrScanner { text in lab.onQrText(text) }
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .clipShape(shape)
+            .overlay {
+                let viewfinder = ViewfinderFrame()
+                ZStack {
+                    viewfinder.stroke(.black.opacity(0.64), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                    viewfinder.stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    shape.strokeBorder(.white.opacity(0.42))
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+    }
+
+    private var listeningStatus: some View {
+        let check = lab.state.checkIn
+        let remainingMs = max(Simulation.checkInLimitMs - max(check.elapsedMs, 0), 0)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(CheckInCopy.listening)
+                .font(MunicipalType.medium(17, relativeTo: .headline))
+                .foregroundStyle(MunicipalColors.navy)
+                .accessibilityAddTraits(.isHeader)
+            statusLine(systemImage: "viewfinder", title: "QR leído", seen: check.qrText != nil)
+            statusLine(systemImage: "dot.radiowaves.left.and.right", title: "Baliza oída", seen: check.bleIdentifier != nil)
+            CountdownRing(
+                progress: Double(remainingMs) / Double(Simulation.checkInLimitMs),
+                secondsLabel: String((remainingMs + 999) / 1000),
+                caption: "segundos para cerrar el par"
+            )
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .municipalGlass()
     }
 
     private var result: some View {
         let check = lab.state.checkIn
-        let again = phase == "retry" || phase == "assisted"
+        let again = check.phase == "retry" || check.phase == "assisted"
+        let accepted = check.phase == "accepted"
         let captureBusy = lab.state.capturePhase == "running" || lab.state.capturePhase == "gap"
-        return VStack(alignment: .leading, spacing: 16) {
-            BrandLockup()
+        return MunicipalPage {
+            BrandLockup(title: "Fichar asistencia")
             if lab.state.locationState == "denegada" || lab.state.bluetoothState == "sin permiso" {
                 Button("Abrir ajustes") { openAppSettings() }
                     .font(MunicipalType.medium(16))
             }
-            if phase == "accepted" || phase == "retry" || phase == "assisted" {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
-                        Image(systemName: phase == "accepted" ? "checkmark" : "exclamationmark.triangle")
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(phase == "accepted" ? MunicipalColors.success : MunicipalColors.action)
-                            .accessibilityHidden(true)
-                        Text(check.message)
-                            .font(MunicipalType.bold(22))
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: accepted ? "checkmark" : again ? "exclamationmark.triangle" : "qrcode.viewfinder")
+                        .font(.system(size: 21, weight: .semibold))
+                        .foregroundStyle(accepted ? MunicipalColors.teal : MunicipalColors.blue)
+                        .frame(width: 24)
+                        .accessibilityHidden(true)
+                    Text(accepted || again ? check.message : "Acercá el teléfono al kiosco y apuntá al QR.")
+                        .font(MunicipalType.medium(17))
+                        .foregroundStyle(MunicipalColors.navy)
+                }
+                if accepted {
+                    if let qr = check.qrText {
+                        Text(qr)
+                            .font(.system(.footnote, design: .monospaced))
                             .foregroundStyle(MunicipalColors.ink)
                     }
-                    if phase == "accepted" {
-                        if let qr = check.qrText {
-                            Text(qr)
-                                .font(.system(.footnote, design: .monospaced))
-                                .foregroundStyle(MunicipalColors.ink)
-                        }
-                        Text("BLE \(formatBle(check.bleIdentifier)) · ventana \(check.step.map(String.init) ?? "—")")
-                            .font(MunicipalType.roman(15))
-                            .foregroundStyle(MunicipalColors.muted)
-                    }
+                    Text("BLE \(formatBle(check.bleIdentifier)) · ventana \(check.step.map(String.init) ?? "—")")
+                        .font(MunicipalType.roman(15))
+                        .foregroundStyle(MunicipalColors.navy)
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .municipalGlass()
             }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .municipalGlass()
             if captureBusy {
                 Text("La captura de laboratorio está en curso.")
                     .font(MunicipalType.roman(15))
-                    .foregroundStyle(MunicipalColors.muted)
+                    .foregroundStyle(MunicipalColors.ink)
             }
-            Spacer()
             MunicipalAction(title: again ? "Intentar de nuevo" : "Fichar", enabled: !captureBusy) {
                 lab.startCheckIn()
             }
         }
-        .padding(24)
     }
 
     private func statusLine(systemImage: String, title: String, seen: Bool) -> some View {
-        HStack(spacing: 10) {
+        let tint = seen ? MunicipalColors.teal : MunicipalColors.navy
+        return HStack(spacing: 8) {
             Image(systemName: systemImage)
-                .foregroundStyle(seen ? MunicipalColors.success : MunicipalColors.muted)
+                .frame(width: 18)
                 .accessibilityHidden(true)
             Text(seen ? title : "\(title), todavía no")
-                .font(seen ? MunicipalType.medium(17) : MunicipalType.roman(17))
-                .foregroundStyle(MunicipalColors.ink)
+                .font(seen ? MunicipalType.medium(14, relativeTo: .subheadline) : MunicipalType.roman(14, relativeTo: .subheadline))
         }
+        .foregroundStyle(tint)
     }
 }
 
-private struct ViewfinderFrame: View {
-    var body: some View {
-        GeometryReader { geo in
-            let inset: CGFloat = 48
-            let arm: CGFloat = 28
-            let bottom = geo.size.height - inset - 180
-            Path { path in
-                corner(&path, x: inset, y: inset, dx: arm, dy: arm)
-                corner(&path, x: geo.size.width - inset, y: inset, dx: -arm, dy: arm)
-                corner(&path, x: inset, y: bottom, dx: arm, dy: -arm)
-                corner(&path, x: geo.size.width - inset, y: bottom, dx: -arm, dy: -arm)
+private struct ViewfinderFrame: Shape {
+    func path(in rect: CGRect) -> Path {
+        let side = min(min(rect.width, rect.height) * 0.68, 280)
+        let arm = min(side * 0.18, 28)
+        let left = rect.midX - side / 2
+        let right = left + side
+        let top = rect.midY - side / 2
+        let bottom = top + side
+        return Path { path in
+            func corner(x: CGFloat, y: CGFloat, dx: CGFloat, dy: CGFloat) {
+                path.move(to: CGPoint(x: x, y: y + dy))
+                path.addLine(to: CGPoint(x: x, y: y))
+                path.addLine(to: CGPoint(x: x + dx, y: y))
             }
-            .stroke(Color.white, lineWidth: 3)
+            corner(x: left, y: top, dx: arm, dy: arm)
+            corner(x: right, y: top, dx: -arm, dy: arm)
+            corner(x: left, y: bottom, dx: arm, dy: -arm)
+            corner(x: right, y: bottom, dx: -arm, dy: -arm)
         }
-    }
-
-    private func corner(_ path: inout Path, x: CGFloat, y: CGFloat, dx: CGFloat, dy: CGFloat) {
-        path.move(to: CGPoint(x: x, y: y))
-        path.addLine(to: CGPoint(x: x + dx, y: y))
-        path.move(to: CGPoint(x: x, y: y))
-        path.addLine(to: CGPoint(x: x, y: y + dy))
     }
 }
 

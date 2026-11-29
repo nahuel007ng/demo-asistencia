@@ -1,44 +1,110 @@
 import CoreText
 import SwiftUI
-import UIKit
 
 enum MunicipalColors {
     static let background = Color.white
     static let surface = Color(red: 249 / 255, green: 250 / 255, blue: 251 / 255)
     static let ink = Color(red: 17 / 255, green: 24 / 255, blue: 39 / 255)
     static let muted = Color(red: 107 / 255, green: 114 / 255, blue: 128 / 255)
+    static let navy = Color(red: 0, green: 36 / 255, blue: 84 / 255)
     static let blue = Color(red: 15 / 255, green: 76 / 255, blue: 148 / 255)
     static let sky = Color(red: 69 / 255, green: 181 / 255, blue: 219 / 255)
     static let action = Color(red: 240 / 255, green: 144 / 255, blue: 27 / 255)
-    static let success = Color(red: 69 / 255, green: 128 / 255, blue: 59 / 255)
+    static let teal = Color(red: 0, green: 81 / 255, blue: 81 / 255)
 }
 
 enum MunicipalType {
-    static func roman(_ size: CGFloat) -> Font { .custom("HelveticaNeueLTStd-Roman", size: size) }
-    static func medium(_ size: CGFloat) -> Font { .custom("HelveticaNeueLTStd-Md", size: size) }
-    static func bold(_ size: CGFloat) -> Font { .custom("HelveticaNeueLTStd-Bd", size: size) }
+    static func roman(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
+        .custom("HelveticaNeueLTStd-Roman", size: size, relativeTo: style)
+    }
+
+    static func medium(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
+        .custom("HelveticaNeueLTStd-Md", size: size, relativeTo: style)
+    }
+
+    static func bold(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
+        .custom("HelveticaNeueLTStd-Bd", size: size, relativeTo: style)
+    }
 }
 
-enum MunicipalFonts {
-    static func register() {
+enum MunicipalAssets {
+    #if SWIFT_PACKAGE
+    static let bundle = Bundle.module
+    #else
+    static let bundle = Bundle.main
+    #endif
+
+    static func registerFonts() {
+        #if SWIFT_PACKAGE
         let names = ["helvetica_neue_roman", "helvetica_neue_medium", "helvetica_neue_bold"]
         for name in names {
-            let url = Bundle.main.url(forResource: name, withExtension: "otf")
-                ?? Bundle.main.url(forResource: name, withExtension: "otf", subdirectory: "Fonts")
-            guard let url else { continue }
+            guard let url = bundle.url(forResource: name, withExtension: "otf") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        #endif
+    }
+}
+
+struct MunicipalBackdrop: View {
+    @Environment(\.accessibilityReduceTransparency) private var solid
+
+    var body: some View {
+        GeometryReader { proxy in
+            let radius = max(proxy.size.width * 0.72, proxy.size.height * 0.42, 1)
+            ZStack {
+                MunicipalColors.background
+                if !solid {
+                    RadialGradient(
+                        stops: [
+                            .init(color: MunicipalColors.sky.opacity(0.26), location: 0),
+                            .init(color: MunicipalColors.sky.opacity(0.10), location: 0.52),
+                            .init(color: MunicipalColors.sky.opacity(0), location: 1),
+                        ],
+                        center: UnitPoint(x: 0.12, y: 0.12),
+                        startRadius: 0,
+                        endRadius: radius
+                    )
+                    RadialGradient(
+                        colors: [MunicipalColors.blue.opacity(0.12), MunicipalColors.blue.opacity(0)],
+                        center: UnitPoint(x: 0.92, y: 0.84),
+                        startRadius: 0,
+                        endRadius: radius
+                    )
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct MunicipalPage<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16, content: content)
+                    .frame(maxWidth: 560, alignment: .leading)
+                    .padding(.horizontal, proxy.size.width < 360 ? 12 : 20)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
         }
     }
 }
 
-struct MunicipalGlassModifier: ViewModifier {
+private struct MunicipalGlassModifier: ViewModifier {
     var cornerRadius: CGFloat
+    @Environment(\.accessibilityReduceTransparency) private var solid
 
     @ViewBuilder
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if UIAccessibility.isReduceTransparencyEnabled {
-            content.background(MunicipalColors.surface, in: shape)
+        if solid {
+            content.background {
+                shape.fill(MunicipalColors.surface)
+                    .overlay { shape.strokeBorder(MunicipalColors.blue.opacity(0.22)) }
+            }
         } else {
             liquid(content, shape: shape)
         }
@@ -58,35 +124,45 @@ struct MunicipalGlassModifier: ViewModifier {
     }
 
     private func frosted(_ content: Content, shape: RoundedRectangle) -> some View {
-        content
-            .background(.ultraThinMaterial, in: shape)
-            .overlay(alignment: .top) {
-                LinearGradient(colors: [Color.white.opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 12)
-                    .clipShape(shape)
-                    .allowsHitTesting(false)
-            }
-            .shadow(color: Color(red: 0, green: 0.14, blue: 0.33).opacity(0.12), radius: 12, y: 6)
+        let glaze = LinearGradient(
+            colors: [.white.opacity(0.78), MunicipalColors.sky.opacity(0.10), MunicipalColors.blue.opacity(0.06)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        let rim = LinearGradient(
+            colors: [.white, MunicipalColors.sky.opacity(0.42), MunicipalColors.blue.opacity(0.22)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        return content.background {
+            shape.fill(.regularMaterial)
+                .overlay { shape.fill(glaze) }
+                .overlay { shape.strokeBorder(rim) }
+                .shadow(color: MunicipalColors.navy.opacity(0.12), radius: 8, y: 4)
+        }
     }
 }
 
 extension View {
-    func municipalGlass(cornerRadius: CGFloat = 28) -> some View {
+    func municipalGlass(cornerRadius: CGFloat = 24) -> some View {
         modifier(MunicipalGlassModifier(cornerRadius: cornerRadius))
     }
 }
 
 struct BrandLockup: View {
+    let title: String
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image("isologotipo_catamarca")
+        VStack(alignment: .leading, spacing: 12) {
+            Image("isologotipo_catamarca.png", bundle: MunicipalAssets.bundle)
                 .resizable()
                 .scaledToFit()
-                .frame(height: 58)
+                .frame(height: 72)
                 .accessibilityLabel("Municipalidad de San Fernando del Valle de Catamarca")
-            Text("Asistencia")
-                .font(MunicipalType.bold(28))
-                .foregroundStyle(MunicipalColors.blue)
+            Text(title)
+                .font(MunicipalType.bold(32, relativeTo: .largeTitle))
+                .foregroundStyle(MunicipalColors.navy)
+                .accessibilityAddTraits(.isHeader)
         }
     }
 }
@@ -99,10 +175,13 @@ struct MunicipalAction: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(MunicipalType.bold(18))
-                .foregroundStyle(MunicipalColors.ink.opacity(enabled ? 1 : 0.38))
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(MunicipalColors.action.opacity(enabled ? 1 : 0.38), in: Capsule())
+                .font(MunicipalType.bold(17))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(enabled ? MunicipalColors.ink : MunicipalColors.muted)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(enabled ? MunicipalColors.action : MunicipalColors.surface, in: Capsule())
         }
         .buttonStyle(MunicipalPressStyle())
         .disabled(!enabled)
@@ -110,10 +189,12 @@ struct MunicipalAction: View {
 }
 
 private struct MunicipalPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed && !UIAccessibility.isReduceMotionEnabled ? 0.72 : 1)
-            .animation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -121,55 +202,72 @@ struct CountdownRing: View {
     var progress: Double
     var secondsLabel: String
     var caption: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 4) {
+        HStack(spacing: 12) {
             ZStack {
-                Circle()
-                    .trim(from: 0, to: 1)
-                    .stroke(MunicipalColors.blue.opacity(0.15), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                Circle().strokeBorder(MunicipalColors.blue.opacity(0.17), lineWidth: 4)
                 Circle()
                     .trim(from: 0, to: CGFloat(min(max(progress, 0), 1)))
-                    .stroke(MunicipalColors.blue, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .stroke(MunicipalColors.blue, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.2), value: progress)
+                    .padding(2)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: progress)
                 Text(secondsLabel)
-                    .font(MunicipalType.bold(28))
+                    .font(.custom("HelveticaNeueLTStd-Bd", fixedSize: 17))
                     .monospacedDigit()
-                    .foregroundStyle(MunicipalColors.ink)
+                    .foregroundStyle(MunicipalColors.navy)
             }
-            .frame(width: 112, height: 112)
-            .padding(8)
+            .frame(width: 48, height: 48)
             Text(caption)
-                .font(MunicipalType.roman(13))
-                .foregroundStyle(MunicipalColors.muted)
+                .font(MunicipalType.roman(14, relativeTo: .subheadline))
+                .foregroundStyle(MunicipalColors.navy)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(secondsLabel) \(caption)")
     }
 }
 
 struct MunicipalSectionBar: View {
-    let labels: [String]
     let selected: Int
     let onSelect: (Int) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(labels.indices, id: \.self) { index in
-                Button(labels[index]) { onSelect(index) }
-                    .buttonStyle(.plain)
-                    .font(index == selected ? MunicipalType.bold(15) : MunicipalType.medium(15))
-                    .foregroundStyle(index == selected ? MunicipalColors.blue : MunicipalColors.muted)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background {
-                        if index == selected {
-                            Capsule().fill(MunicipalColors.blue.opacity(0.12)).padding(4)
-                        }
-                    }
-                    .animation(UIAccessibility.isReduceMotionEnabled ? nil : .spring(response: 0.35, dampingFraction: 0.86), value: selected)
-            }
+            tab("Fichar", symbol: "qrcode.viewfinder", index: 0)
+            tab("Laboratorio", symbol: "flask", index: 1)
         }
-        .padding(.horizontal, 8)
-        .municipalGlass()
-        .padding(.horizontal, 16)
+        .padding(4)
+        .municipalGlass(cornerRadius: 28)
+        .frame(maxWidth: 460)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private func tab(_ title: String, symbol: String, index: Int) -> some View {
+        let isSelected = index == selected
+        return Button(action: { onSelect(index) }) {
+            VStack(spacing: 2) {
+                Image(systemName: symbol)
+                    .font(.system(size: 17, weight: .medium))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(isSelected ? MunicipalType.bold(14, relativeTo: .subheadline) : MunicipalType.medium(14, relativeTo: .subheadline))
+                    .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(isSelected ? MunicipalColors.blue : MunicipalColors.navy)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(MunicipalColors.sky.opacity(isSelected ? 0.23 : 0))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: selected)
     }
 }
