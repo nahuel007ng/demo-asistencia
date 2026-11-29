@@ -1,6 +1,14 @@
 # Estado del proyecto — Sistema de asistencia municipal
 
-Cierre de la primera demo BLE, 25 de octubre de 2026. Este texto une el diseño del sistema con lo que el laboratorio midió. No reemplaza ninguna de las dos fuentes.
+## Implementación del contrato de fichada
+
+El perfil productivo y el flujo de fichada están integrados como componentes del kiosco y los receptores, junto con el módulo Go para la API municipal. El alta de instalaciones, la provisión del kiosco y las credenciales de preproducción corresponden a las integraciones municipales. Los pasos de integración están en el [README](../README.md). Quedan por verificar el anuncio productivo en dispositivos físicos y el recorrido con identidades reales en preproducción.
+
+Pasaron las pruebas y Lint de Android y la compilación de depuración en ambas plataformas. La compilación iOS se hizo con SwiftPM y xtool. En Go pasaron las pruebas del contrato. PostgreSQL 16 local, con datos sintéticos, confirmó el reenvío idempotente, la restricción de ventana bajo concurrencia y el límite de intentos.
+
+## Cierre del laboratorio BLE
+
+Primera demo BLE, 25 de octubre de 2026. Esta sección une el diseño del sistema con lo que el laboratorio midió.
 
 - Diseño: [`assets/Especificacion_Sistema_Asistencia_Municipal.md`](../assets/Especificacion_Sistema_Asistencia_Municipal.md)
 - Mediciones: [`results/INFORME.md`](INFORME.md)

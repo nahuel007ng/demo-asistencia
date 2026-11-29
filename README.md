@@ -4,7 +4,16 @@ Laboratorio nativo del sistema de asistencia del municipio de Catamarca. Mide, e
 
 El diseño del sistema está en [`assets/Especificacion_Sistema_Asistencia_Municipal.md`](assets/Especificacion_Sistema_Asistencia_Municipal.md). Las mediciones del 25 de octubre de 2026 están en [`results/INFORME.md`](results/INFORME.md). El estado del proyecto y los pasos siguientes están en [`results/ESTADO.md`](results/ESTADO.md).
 
-Este repositorio es la app de laboratorio, no la aplicación municipal ni la API. La demo ya medida clasifica el BLE con el índice de la ventana UTC. El modo Kiosco suma el QR con un secreto mock. El receptor lee el QR y el BLE, y un mock en el teléfono comprueba el par. No hay llamada a un servidor. El detalle está en [`results/ESTADO.md`](results/ESTADO.md).
+El arranque predeterminado abre el laboratorio. La demo medida clasifica el BLE con el índice de la ventana UTC y el modo Kiosco simula la fichada con un secreto mock. Los componentes del contrato productivo se conectan mediante la integración municipal. El estado de ambos flujos está en [`results/ESTADO.md`](results/ESTADO.md).
+
+## Integrar la fichada productiva
+
+- **API.** Integrar el módulo Go en el servicio municipal y montar `fichadas.Handler` para las rutas de [OpenAPI](protocol/fichadas.openapi.yaml). Inyectar la verificación de sesión, el registro de claves públicas de instalaciones y el registro histórico de kioscos. Conservar las claves públicas retiradas con su estado de habilitación para verificar reenvíos de eventos ya resueltos. Aplicar `fichadas.PostgresSchema` como migración y usar `Postgres` como almacén y limitador. Programar `PruneInvalidAttempts` en el mantenimiento del servicio. El registro de kioscos debe resolver sede, clave y revocación para la ventana consultada.
+- **Android.** En la distribución municipal, configurar la clase `Application` del manifiesto con una subclase de `BleLabApp` que active `productionMode` y entregue exactamente un rol. El agente usa `ProductionCheckIns`, con origen HTTPS, audiencia y acceso a la sesión de su cuenta. El kiosco usa `ProductionKiosk`, con hora sincronizada y un proveedor de claves por ventana.
+- **iOS.** El flujo autenticado de la app municipal presenta `ProductionAttendanceScreen(service:)` con una instancia de `ProductionCheckIns`. El proveedor de sesión renueva el token para la misma cuenta cuando el servicio lo solicita.
+- **Enrolamiento.** Registrar la clave pública que devuelve `enrollmentPublicKey` bajo el ID de clave asignado a la instalación. Android entrega SPKI DER e iOS entrega el punto P-256 X9.63 sin comprimir. El servicio valida que la clave pertenezca a la sesión. La cola cifrada sincroniza en el flujo de fichada al abrir la pantalla y mientras esté activa.
+
+Ejecutar `go -C backend test ./...` para verificar el contrato de la API con el [vector de protocolo](protocol/fixtures/production-v3.json).
 
 En Android la app abre en Kiosco, Fichar y Laboratorio. En iOS abre en Fichar y Laboratorio. Laboratorio conserva la medición y la exportación.
 
