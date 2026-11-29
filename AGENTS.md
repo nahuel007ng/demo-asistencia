@@ -7,7 +7,8 @@ Cada hecho vive en un solo documento. No lo copies a otro.
 | Qué | Dónde |
 | --- | --- |
 | Diseño del sistema | `assets/Especificacion_Sistema_Asistencia_Municipal.md` |
-| Bytes y vectores | `protocol/SPEC.md` y `protocol/fixtures/` |
+| Bytes del laboratorio y vectores | `protocol/SPEC.md` y `protocol/fixtures/` |
+| Contrato con el backend y bytes del perfil productivo | `protocol/CONTRATO_FICHADAS.md` |
 | Qué está medido | `results/INFORME.md` |
 | Etapa actual, espera del receptor y cómo leer el 99 % | `results/ESTADO.md` |
 | Cómo compilar y qué hace la app de hoy | `README.md` |
@@ -82,4 +83,4 @@ No dejes el árbol con cambios mezclados de otra tarea. No dejes basura de herra
 
 ## Al cerrar un cambio
 
-Un cambio de bytes se hace en `protocol/SPEC.md`, en los fixtures y en las dos implementaciones. Un cambio de etapa se anota en `results/ESTADO.md` y, si cambia el diseño, en la especificación. No dejes la decisión solo en el chat.
+Si cambia un byte, actualiza el documento del perfil, los vectores y las implementaciones móviles. Si el cambio afecta al backend, documenta el impacto para el responsable. Un cambio de etapa se anota en `results/ESTADO.md` y, si cambia el diseño, en la especificación. No dejes la decisión solo en el chat.

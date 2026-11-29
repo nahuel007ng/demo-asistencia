@@ -199,13 +199,4 @@ El objeto `summary` del JSON repite el cálculo en memoria. `missedWindows` es n
 
 ## Perfil productivo v3
 
-El contrato HTTP está en [fichadas.openapi.yaml](fichadas.openapi.yaml). Las capturas de la sección C conservan sus propios bytes y vectores.
-
-- Kiosco y versión de clave usan ASCII `[a-z0-9][a-z0-9_-]{0,31}`. El paso del QR es `T = floor(unix_utc_seconds / 15)`, decimal sin signo ni ceros iniciales, entre 1 y 16.893.486.718. Para los cálculos binarios, el paso se codifica como entero sin signo de 8 bytes big-endian.
-- Cada versión tiene un secreto de 32 bytes por kiosco. `K_qr = HMAC-SHA256(secreto, ASCII("asis-qr-v3"))` y `K_ble = HMAC-SHA256(secreto, ASCII("asis-ble-v3"))`.
-- El service data de UUID `A60C6017-68BD-491A-AD3D-0B0294B6A2CC` contiene exactamente los primeros 10 bytes de `HMAC-SHA256(K_ble, uint64_be(T))`. El anuncio legacy es no conectable y solo lleva el service data y los flags del controlador, si se agregan.
-- Para cada paso `n` de entre `T−1`, `T` y `T+1`, la huella son los primeros 16 bytes de `SHA-256(ASCII("asis-ble-commit-v3") || uint64_be(n) || ble(n))`. Cada código se calcula con la clave vigente en su propia ventana.
-- El QR es `v3|kiosco_id|clave_id|T|h_prev|h_current|h_next|tag`. El `tag` son los primeros 16 bytes de `HMAC-SHA256(K_qr, ASCII(prefijo))`, donde el prefijo acaba al terminar `h_next`. Huellas, tag y el valor BLE enviado por HTTP se codifican en base64url canónico sin relleno.
-- Una huella de la ventana anterior requiere que la lectura BLE sea anterior o simultánea a la del QR. Una huella de la ventana siguiente requiere que sea posterior o simultánea. Los tiempos monotónicos se redondean a milisegundos y se refieren al mismo intento.
-
-El [vector compartido](fixtures/production-v3.json) contiene raíces sintéticas, un cambio de clave y un valor BLE de otro kiosco.
+El [contrato de fichadas](CONTRATO_FICHADAS.md#evidencia-del-kiosco) define los bytes, la derivación y la validación del perfil v3. El vector ejecutable está en [production-v3.json](fixtures/production-v3.json).

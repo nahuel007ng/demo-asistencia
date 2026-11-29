@@ -7,7 +7,7 @@
 
 La compatibilidad de la rotación de 15 s tiene resultados de hardware del 25 de octubre de 2026 en [`results/INFORME.md`](../results/INFORME.md). Qué cierra esa demo, qué deja abierto y cuáles son los pasos siguientes están en [`results/ESTADO.md`](../results/ESTADO.md). Este documento sigue siendo el diseño del sistema.
 
-El §11.9 describe el corte histórico de simulación. Para el flujo productivo implementado, el formato de radio está en [el protocolo](../protocol/SPEC.md#perfil-productivo-v3), las interfaces HTTP en [OpenAPI](../protocol/fichadas.openapi.yaml) y el estado de integración en [ESTADO.md](../results/ESTADO.md). Esas fuentes rigen sobre las propuestas de formato y validación de las secciones históricas.
+El §11.9 describe el corte histórico de simulación. El [contrato de fichadas](../protocol/CONTRATO_FICHADAS.md) define la integración entre la app y la API para el perfil productivo. El [estado del proyecto](../results/ESTADO.md) registra las verificaciones y los pasos pendientes.
 
 > **Criterio rector:** construir un registro de asistencia **viable, simple, robusto y escalable**, que mejore sustancialmente la operatoria existente. No se pretende una solución infalible ni introducir controles que generen más incidencias que beneficios.
 >
@@ -183,7 +183,7 @@ BLE: K_ble = HMAC-SHA256(S_kiosco, "asis-ble-v1")
      iBeacon: UUID de entorno estable, major=16 bits, minor=16 bits
 ```
 
-La sección C del [protocolo](../protocol/SPEC.md) fija los bytes del ensayo. La sección del [perfil productivo v3](../protocol/SPEC.md#perfil-productivo-v3) fija los bytes y vectores que usan el kiosco, los receptores y la API en el contrato productivo.
+La sección C del [protocolo](../protocol/SPEC.md) fija los bytes del ensayo. El apartado de [evidencia del kiosco](../protocol/CONTRATO_FICHADAS.md#evidencia-del-kiosco) fija el perfil productivo.
 
 ### 4.3 Por qué mantener BLE rotativo
 
@@ -195,14 +195,7 @@ La sección C del [protocolo](../protocol/SPEC.md) fija los bytes del ensayo. La
 
 ### 4.4 Validación en API
 
-1. Identificar `kiosco_id` a partir del QR y verificar que esté habilitado.
-2. Localizar su secreto y el protocolo/versionado acordado.
-3. Validar el código QR frente a la ventana temporal pertinente.
-4. Calcular los identificadores BLE esperados para la ventana compatible con las observaciones.
-5. Verificar firma del dispositivo del agente, identidad, formato, duplicados y las reglas online/offline.
-6. Registrar evidencia, decisión y auditoría.
-
-El backend identifica al agente mediante la sesión municipal y verifica que la clave de instalación le pertenezca. El kiosco y la ventana validada determinan la sede o cuadrilla. El [contrato HTTP](../protocol/fichadas.openapi.yaml) enumera los campos y las respuestas.
+El [contrato de fichadas](../protocol/CONTRATO_FICHADAS.md) define qué recibe la API, cómo verifica identidad y evidencia, y qué devuelve a la app.
 
 ## 5. Hardware requerido
 
@@ -285,66 +278,25 @@ Las comparaciones deben hacerse en **Unix/UTC**, no en representaciones locales 
 
 ### 7.3 Desfase entre QR y BLE en cambio de ventana
 
-Si el QR se escanea al final del período `T` y el receptor informa BLE de `T+1`, no se debería descartar sin análisis. Debe fijarse una **política explícita** basada en instantes de lectura, ventanas contiguas y límites máximos, especialmente para evitar que la tolerancia acepte evidencia histórica arbitraria.
+El [contrato de fichadas](../protocol/CONTRATO_FICHADAS.md#verificar-un-par) define el orden de lectura para las ventanas contiguas.
 
-## 8. Fichadas offline: política propuesta de hasta 72 horas
+## 8. Fichadas diferidas
 
 ### 8.1 Qué significa realmente «72 horas»
 
-**[DEFINIDO]** Se acepta como límite inicial que una fichada capturada sin red pueda **presentarse para validación dentro de las 72 horas posteriores al período del kiosco**.
-
-**No significa** que cualquier solicitud presentada dentro de 72 h quede automáticamente aceptada. Debe superar identidad, firma, QR, BLE, coherencia temporal, duplicados y reglas del evento. Fuera del límite, el registro **no se acepta automáticamente**; la política final debe decidir rechazo y eventual vía administrativa de regularización.
+El plazo permite presentar una fichada capturada sin red. La confirmación depende de las verificaciones del [contrato](../protocol/CONTRATO_FICHADAS.md#vigencia-y-decisión). El sistema municipal puede tratar los casos fuera del plazo por la vía administrativa.
 
 ### 8.2 Qué captura y conserva el celular
 
-Propuesta mínima de información para un evento firmado:
-
-```text
-id_evento_unico
-empleado / instalación enrolada
-kiosco_id
-accion = entrada | salida
-qr_version + qr_token + qr_step
-ble_protocolo + ble_codigo_recibido
-capturado_en_celular_utc
-referencias locales de instantes de lectura (para ordenar QR y BLE)
-metadatos mínimos de diagnóstico (opcional RSSI)
-firma_del_evento
-estado_local = pendiente | sincronizando | confirmado | observado | rechazado
-```
-
-**No hace falta introducir una hora adicional en el QR:** el `step` determina el intervalo Unix de 15 segundos cuando el kiosco generó el código; la API comprueba su autenticidad recalculándolo.
-
-El evento se firma y almacena **sin reconstruirlo** al recuperar conexión. Reintentos de envío deben conservar el mismo `id_evento_unico`, de modo que sean idempotentes.
+La app conserva el evento firmado que define el [contrato](../protocol/CONTRATO_FICHADAS.md#contenido-firmado). Puede capturar y guardar el evento aunque el teléfono pierda la conexión.
 
 ### 8.3 Reglas de coherencia horaria
 
-Estas reglas fueron aceptadas como **política operativa inicial** para la etapa de diseño, sujetas al piloto:
+El [contrato](../protocol/CONTRATO_FICHADAS.md#vigencia-y-decisión) fija los límites y define cómo medir el desfase. Los umbrales distinguen discrepancias que requieren revisión. La decisión sobre el desfase no determina la intención del agente.
 
-| Condición | Tratamiento inicial |
-|---|---|
-| Recepción hasta 72 h después del cierre de la ventana del QR | Elegible para validación histórica y confirmación automática si supera las verificaciones. |
-| Recepción posterior a ese límite | Evento rechazado por evidencia vencida. |
-| Recepción más de 2 s antes del inicio de la última ventana del par | Evento rechazado por evidencia futura. |
-| Diferencia `|hora_celular − período_kiosco|` ≤ 5 min | Sin observación horaria. |
-| Diferencia > 5 y ≤ 60 min | Registro con **observación de desfase**, si las demás pruebas pasan. |
-| Diferencia > 60 min | **Revisión/contingencia**, no validación automática. |
-| Firma inválida / código imposible / kiosco inexistente | Rechazo por integridad o autenticidad. |
-| Mismo evento reenviado | Respuesta idempotente, sin duplicar fichada. |
+### 8.4 Validación en línea y diferida
 
-**Puntos técnicos:**
-
-- Comparar contra el **intervalo** autenticado del kiosco (`step`), no suponer una hora exacta al segundo. Hay una incertidumbre natural de 15 s.
-- La política de **hasta 5 / hasta 60 minutos** se usa para distinguir funcionamiento normal de discrepancias a investigar, no para demostrar intención fraudulenta.
-- Los relojes del teléfono pueden alterarse. **La firma de la app no certifica la hora verdadera de captura.**
-- La validez criptográfica de un QR/valor BLE histórico no demuestra por sí sola que el empleado lo haya observado en ese instante: se acepta el riesgo residual del envío offline sin un sello de tiempo externo confiable.
-- El umbral de WhatsApp **no debe utilizarse** como fundamento: no se encontró un límite oficial verificable de desfase tolerado por esa aplicación.
-
-### 8.4 Separar validación online y offline
-
-La API usa su hora de recepción. Un evento es online si llega antes de que transcurran 15 s desde el cierre de la primera ventana del par. A partir de ese instante se evalúa como diferido conforme a la tabla del §8.3. Para calcular el desfase, se compara la hora declarada por el teléfono con el intervalo de la última ventana del par.
-
-Se admite una sola acción por agente, kiosco y ventana del QR, incluidas las fichadas en revisión. Un reenvío idéntico conserva el resultado registrado. Las instalaciones pueden usar una clave P-256 en hardware o en el almacenamiento protegido de la plataforma. Esa política admite el riesgo de extracción en equipos comprometidos y de reutilización de evidencia histórica.
+La API decide el modo a partir de su hora de recepción. El [contrato](../protocol/CONTRATO_FICHADAS.md#registro-y-reenvío) define el registro de una sola marcación y el tratamiento de los reenvíos.
 
 ### 8.5 Ejemplo operativo
 
@@ -415,17 +367,11 @@ El diseño original y la propuesta de API prevén:
 
 ### 10.3 Estados y tratamiento de anomalías
 
-| Estado | Interpretación |
-|---|---|
-| **Pendiente de sincronización** | Solo estado local: la API aún no resolvió la marcación. |
-| **Aceptada** | Evidencias y reglas superadas; sin observaciones relevantes. |
-| **Aceptada con observación/revisión** | Marcación registrada con excepción documentada (p. ej., desfase moderado o asistencia autorizada). |
-| **Rechazada** | No cumple una condición obligatoria de integridad/autenticidad/validez o una regla de rechazo. |
-| **Revisión/contingencia** | La API devuelve `en_revision` para eventos fuera del umbral de confirmación automática y reserva su ventana. El evento se consulta por su ID. |
+El [contrato](../protocol/CONTRATO_FICHADAS.md#respuestas-y-consulta) define las decisiones de la API y su efecto sobre la marcación.
 
 RR. HH. **no aprueba cada fichada**. Debe disponer de registros y alertas para identificar patrones: muchas asistidas por encargado, incidentes BLE concentrados por kiosco, desfases anómalos o duplicados. No crear tickets indiscriminadamente: RR. HH. decide cuándo abrir una revisión formal.
 
-El resultado observado incluye identificador de fichada. Un evento en revisión adquiere ese identificador si llega a confirmarse. La resolución administrativa corresponde al sistema municipal.
+La resolución administrativa corresponde al sistema municipal.
 
 ## 11. Plan de pruebas de viabilidad y decisiones abiertas
 

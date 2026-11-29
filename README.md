@@ -8,16 +8,14 @@ El arranque predeterminado abre el laboratorio. La demo medida clasifica el BLE 
 
 ## Integrar la fichada productiva
 
-- **API.** Integrar el módulo Go en el servicio municipal y montar `fichadas.Handler` para las rutas de [OpenAPI](protocol/fichadas.openapi.yaml). Inyectar la verificación de sesión, el registro de claves públicas de instalaciones y el registro histórico de kioscos. Conservar las claves públicas retiradas con su estado de habilitación para verificar reenvíos de eventos ya resueltos. Aplicar `fichadas.PostgresSchema` como migración y usar `Postgres` como almacén y limitador. Programar `PruneInvalidAttempts` en el mantenimiento del servicio. El registro de kioscos debe resolver sede, clave y revocación para la ventana consultada.
+- **API.** Entregar el [contrato de fichadas](protocol/CONTRATO_FICHADAS.md) al responsable de backend para que implemente y pruebe la integración municipal.
 - **Android.** En la distribución municipal, configurar la clase `Application` del manifiesto con una subclase de `BleLabApp` que active `productionMode` y entregue exactamente un rol. El agente usa `ProductionCheckIns`, con origen HTTPS, audiencia y acceso a la sesión de su cuenta. El kiosco usa `ProductionKiosk`, con hora sincronizada y un proveedor de claves por ventana.
 - **iOS.** El flujo autenticado de la app municipal presenta `ProductionAttendanceScreen(service:)` con una instancia de `ProductionCheckIns`. El proveedor de sesión renueva el token para la misma cuenta cuando el servicio lo solicita.
-- **Enrolamiento.** Registrar la clave pública que devuelve `enrollmentPublicKey` bajo el ID de clave asignado a la instalación. Android entrega SPKI DER e iOS entrega el punto P-256 X9.63 sin comprimir. El servicio valida que la clave pertenezca a la sesión. La cola cifrada sincroniza en el flujo de fichada al abrir la pantalla y mientras esté activa.
-
-Ejecutar `go -C backend test ./...` para verificar el contrato de la API con el [vector de protocolo](protocol/fixtures/production-v3.json).
+- **Enrolamiento.** Obtener la clave pública mediante `enrollmentPublicKey`. Registrar la clave con el formato de plataforma que define el contrato. La cola sincroniza al abrir la pantalla de fichada y mientras esté activa.
 
 En Android la app abre en Kiosco, Fichar y Laboratorio. En iOS abre en Fichar y Laboratorio. Laboratorio conserva la medición y la exportación.
 
-El contrato de bytes está en [`protocol/SPEC.md`](protocol/SPEC.md). El procedimiento de campo está en [`results/PLAN_DE_PRUEBAS.md`](results/PLAN_DE_PRUEBAS.md).
+Los bytes del laboratorio están en [`protocol/SPEC.md`](protocol/SPEC.md). El procedimiento de campo está en [`results/PLAN_DE_PRUEBAS.md`](results/PLAN_DE_PRUEBAS.md).
 
 ## Alcance del laboratorio
 
