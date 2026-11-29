@@ -16,7 +16,26 @@ Si el diseño y el ensayo discrepan, el ensayo obedece la sección C de `protoco
 
 ## Alcance
 
-Este trabajo es solo la app móvil. No decidas ni pruebes la API, el enrolamiento, la cola de 72 horas, la fichada asistida real ni el GPS. El GPS no entra en la fichada.
+Desarrolla solo la app móvil. El responsable de backend implementa y prueba la API y los servicios relacionados. Trabaja en backend solo si el usuario lo pide de forma explícita.
+
+Si un cambio móvil requiere un cambio de backend, documenta el contrato o el cambio en un archivo `.md`. Prepara el documento para el responsable. Usa el destinatario y el canal que indique el usuario para enviarlo.
+
+El GPS no entra en la fichada.
+
+## Forma de trabajo
+
+- Escribe la documentación del proyecto y de entrega en archivos `.md`.
+- Aplica TDD a los cambios de comportamiento. Escribe primero una prueba y comprueba que falla por el motivo esperado. Implementa el cambio mínimo que hace pasar la prueba. Refactoriza con las pruebas en verde.
+- Escribe código sin comentarios. Conserva las directivas que exige el compilador o la herramienta.
+- Usa nombres en inglés que indiquen el propósito de cada variable, función, tipo y módulo. Mantén el mismo término para el mismo concepto.
+
+## Instrucciones y respuestas
+
+Aplica [ASD-STE100](https://www.asd-ste100.org/STE_downloads.html) a las instrucciones y respuestas en inglés. Usa sus reglas de redacción y su vocabulario aprobado.
+
+En español, aplica los principios equivalentes. Escribe oraciones breves, con una idea por oración y en voz activa. Usa un término por concepto. En un procedimiento, indica la condición antes de la acción. Consulta las [preguntas frecuentes de ASD-STE100](https://www.asd-ste100.org/STE_faq.html).
+
+## Alcance de la simulación
 
 Hay dos modos de radio. No reemplaces uno con el otro.
 
@@ -25,7 +44,7 @@ Hay dos modos de radio. No reemplaces uno con el otro.
 
 La simulación comparte ese secreto entre kiosco y receptor para poder comprobar el par sin servidor. En el producto la app del agente no tiene el secreto. No conviertas la excepción del ensayo en la regla del producto.
 
-Fuera de este corte: entrada y salida, legajo, firma y cola offline. El aviso de asistencia asistida es texto. No abre el flujo del encargado.
+El corte de simulación excluye entrada y salida, legajo, firma, enrolamiento y cola offline. El aviso de asistencia asistida es texto. No abre el flujo del encargado.
 
 ## Al implementar la simulación
 
