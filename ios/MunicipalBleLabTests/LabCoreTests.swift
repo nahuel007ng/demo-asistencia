@@ -1,7 +1,22 @@
 import XCTest
+import CryptoKit
 @testable import MunicipalBleLab
 
 final class LabCoreTests: XCTestCase {
+    func testProductionJournalCanReopenTheExactSignedEvent() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let key = SymmetricKey(size: .bits256)
+        let event = PendingCheckIn(id: UUID().uuidString.lowercased(), action: "entrada", jws: "exact.jws.bytes")
+        try ProductionJournal(root: root, key: key).save(event)
+        let reopened = ProductionJournal(root: root, key: key)
+        let read = try XCTUnwrap(reopened.records().first)
+        XCTAssertEqual(read.jws, event.jws)
+        XCTAssertEqual(read.state, .pending)
+        let raw = try Data(contentsOf: root.appendingPathComponent(event.id + ".evt"))
+        XCTAssertNil(raw.range(of: Data("exact.jws.bytes".utf8)))
+    }
+
     func testProductionEvidenceMatchesTheSharedVector() throws {
         let row = try fixture("production-v3.json")
         let qr = try XCTUnwrap(ProductionEvidence.parse(string(row, "qr")))
@@ -15,6 +30,13 @@ final class LabCoreTests: XCTestCase {
         XCTAssertNil(qr.match(current, qrMillis: 1, bleMillis: 15_001))
         XCTAssertNil(qr.match(other, qrMillis: 1, bleMillis: 2))
         XCTAssertNil(ProductionEvidence.parse(string(try fixture("simulation.json"), "qr")))
+        var attempt = ProductionCapture()
+        XCTAssertNil(attempt.observeBLE(other, millis: 100))
+        XCTAssertNil(attempt.observeBLE(current, millis: 112))
+        let pair = try XCTUnwrap(attempt.observeQR(string(row, "qr"), millis: 200))
+        XCTAssertEqual(pair.bleMillis, 112)
+        XCTAssertEqual(pair.qrMillis, 200)
+        XCTAssertNil(attempt.observeBLE(current, millis: 250))
     }
 
     func testWindowsMatchTheSharedVectors() throws {

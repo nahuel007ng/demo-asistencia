@@ -6,6 +6,21 @@ import org.junit.Test
 
 class ProductionEvidenceTest {
     @Test
+    fun captureRetainsReadingsFromThisAttemptAndCompletesOnce() {
+        val vector = fixture("production-v3.json")
+        val wrong = ProductionEvidence.decode(vector.getString("otherKioskBle"), 10)!!
+        val right = ProductionEvidence.decode(vector.getJSONArray("ble").getString(1), 10)!!
+        val attempt = ProductionCapture()
+        assertNull(attempt.onBle(wrong, 100))
+        assertNull(attempt.onBle(right, 112))
+        val pair = attempt.onQr(vector.getString("qr"), 200)!!
+        assertEquals(112L, pair.bleMillis)
+        assertEquals(200L, pair.qrMillis)
+        assertNull(attempt.onBle(right, 250))
+        assertNull(ProductionCapture().onQr(vector.getString("qr"), 15_001))
+    }
+
+    @Test
     fun rotatedFrameMatchesTheSharedVector() {
         val vector = fixture("production-v3.json")
         val step = vector.getLong("window")

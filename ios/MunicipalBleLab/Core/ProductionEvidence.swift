@@ -55,3 +55,49 @@ enum ProductionEvidence {
         return Data(SHA256.hash(data: commitmentLabel + counter + ble).prefix(16))
     }
 }
+
+struct CapturedEvidence {
+    let qr: String
+    let ble: String
+    let qrMillis: Int
+    let bleMillis: Int
+}
+
+struct ProductionCapture {
+    private struct Reading { let code: Data; let millis: Int }
+    private var readings: [Reading] = []
+    private var qr: ProductionEvidence.QR?
+    private var text = ""
+    private var qrMillis = 0
+    private var complete = false
+
+    mutating func observeQR(_ value: String, millis: Int) -> CapturedEvidence? {
+        guard !complete, (0...ProductionEvidence.attemptMillis).contains(millis),
+              let parsed = ProductionEvidence.parse(value) else { return nil }
+        qr = parsed
+        text = value
+        qrMillis = millis
+        for reading in readings {
+            if let pair = match(reading) { return pair }
+        }
+        return nil
+    }
+
+    mutating func observeBLE(_ value: Data, millis: Int) -> CapturedEvidence? {
+        guard !complete, value.count == ProductionEvidence.bleBytes,
+              (0...ProductionEvidence.attemptMillis).contains(millis) else { return nil }
+        let reading = Reading(code: value, millis: millis)
+        if !readings.contains(where: { $0.code == value }) {
+            if readings.count >= 128 { readings.removeFirst() }
+            readings.append(reading)
+        }
+        return match(reading)
+    }
+
+    private mutating func match(_ reading: Reading) -> CapturedEvidence? {
+        guard qr?.match(reading.code, qrMillis: qrMillis, bleMillis: reading.millis) != nil else { return nil }
+        complete = true
+        return CapturedEvidence(qr: text, ble: ProductionEvidence.encode(reading.code),
+                                qrMillis: qrMillis, bleMillis: reading.millis)
+    }
+}

@@ -12,9 +12,10 @@ final class CustomScanner: NSObject, CBCentralManagerDelegate {
     var allowDuplicates = true
 
     private var central: CBCentralManager!
-    private let service = CBUUID(string: LabConstants.serviceUUID)
+    private let service: CBUUID
 
-    override init() {
+    init(serviceUUID: String = LabConstants.serviceUUID) {
+        service = CBUUID(string: serviceUUID)
         super.init()
         central = CBCentralManager(
             delegate: self,

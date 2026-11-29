@@ -1,0 +1,279 @@
+package dev.municipal.blelab.production
+
+import android.bluetooth.le.AdvertiseData
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelUuid
+import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import dev.municipal.blelab.ble.LabAdvertiser
+import dev.municipal.blelab.ble.LabScanner
+import dev.municipal.blelab.ble.RestartAdvertiser
+import dev.municipal.blelab.core.CapturedEvidence
+import dev.municipal.blelab.core.LabPermissions
+import dev.municipal.blelab.core.ProductionCapture
+import dev.municipal.blelab.core.ProductionEvidence
+import dev.municipal.blelab.ui.QrCamera
+import dev.municipal.blelab.ui.QrImage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+
+private val productionUuid = ParcelUuid(UUID.fromString(ProductionEvidence.SERVICE_UUID))
+
+data class ProvisionedKioskKey(val id: String, val secret: ByteArray)
+
+data class ProductionKiosk(
+    val id: String,
+    val trustedUnixMillis: () -> Long?,
+    val keyForWindow: (Long) -> ProvisionedKioskKey?,
+) {
+    fun frame(step: Long): ProductionEvidence.Frame? {
+        val previous = keyForWindow(step - 1) ?: return null
+        val current = keyForWindow(step) ?: return null
+        val next = keyForWindow(step + 1) ?: return null
+        return try {
+            ProductionEvidence.frame(id, current.id, step, previous.secret, current.secret, next.secret)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+}
+
+@Composable
+fun ProductionAttendanceScreen(service: ProductionCheckIns, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var capture by remember(service) { mutableStateOf<ProductionCapture?>(null) }
+    var started by remember(service) { mutableStateOf(0L) }
+    var action by remember(service) { mutableStateOf("entrada") }
+    var message by remember(service) { mutableStateOf("") }
+    var failed by remember(service) { mutableStateOf(0) }
+    var saving by remember(service) { mutableStateOf(false) }
+    var records by remember(service) { mutableStateOf<List<PendingCheckIn>>(emptyList()) }
+    val permissions = remember { LabPermissions.forCheckIn(Build.VERSION.SDK_INT) }
+
+    fun begin() {
+        started = SystemClock.elapsedRealtime()
+        capture = ProductionCapture()
+        message = "Leyendo QR y Bluetooth"
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (missing(context, permissions).isEmpty()) begin() else message = "Habilitá los permisos para fichar."
+    }
+    fun sync() {
+        scope.launch {
+            try {
+                records = service.synchronize()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                message = "No se pudo abrir o sincronizar el registro. Intentá de nuevo."
+            }
+        }
+    }
+    fun complete(pair: CapturedEvidence) {
+        val capturedAt = System.currentTimeMillis()
+        val kind = action
+        capture = null
+        failed = 0
+        saving = true
+        message = "Guardando fichada"
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                val stored = service.enqueue(kind, pair, capturedAt)
+                records = listOf(stored) + records.filterNot { it.id == stored.id }
+                message = ""
+                sync()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                message = "No se pudo guardar la fichada. Verificá la instalación e intentá de nuevo."
+            } finally {
+                saving = false
+            }
+        }
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        capture = null
+        if (message == "Leyendo QR y Bluetooth") message = ""
+    }
+    LaunchedEffect(service, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                try {
+                    records = service.synchronize()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    message = "No se pudo abrir o sincronizar el registro. Intentá de nuevo."
+                }
+                delay(15_000)
+            }
+        }
+    }
+    val attempt = capture
+    if (attempt != null) {
+        DisposableEffect(attempt) {
+            val scanner = LabScanner(context, Handler(Looper.getMainLooper()), ProductionEvidence.SERVICE_UUID)
+            val beginTime = started
+            scanner.start("custom", onResult = { result, elapsed, _ ->
+                if (capture === attempt && SystemClock.elapsedRealtime() - beginTime <= ProductionEvidence.ATTEMPT_MS) {
+                    result.scanRecord?.getServiceData(productionUuid)?.let { code ->
+                        attempt.onBle(code, elapsed - beginTime)?.let(::complete)
+                    }
+                }
+            }, onFailed = { _, _ ->
+                if (capture === attempt) {
+                    capture = null
+                    message = "No se pudo iniciar Bluetooth. Revisá los ajustes e intentá de nuevo."
+                }
+            })
+            onDispose { scanner.stop() }
+        }
+        LaunchedEffect(attempt) {
+            delay(ProductionEvidence.ATTEMPT_MS)
+            if (capture === attempt) {
+                capture = null
+                failed++
+                message = if (failed == 1) "No se pudo marcar. Intentá de nuevo."
+                else "Si sigue fallando, pedile al encargado una fichada asistida. Podés reintentar."
+            }
+        }
+    }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Fichar asistencia", style = MaterialTheme.typography.headlineSmall)
+        if (message.isNotEmpty()) Text(message)
+        if (attempt != null) {
+            QrCamera(onText = { text ->
+                if (capture === attempt) attempt.onQr(text, SystemClock.elapsedRealtime() - started)?.let(::complete)
+            }, modifier = Modifier.fillMaxWidth().height(300.dp))
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for ((value, title) in listOf("entrada" to "Entrada", "salida" to "Salida")) {
+                    Button(enabled = !saving, onClick = {
+                        action = value
+                        val needed = missing(context, permissions)
+                        if (needed.isEmpty()) begin() else {
+                            // Android asks for both location permissions together where required by the BLE scanner.
+                            permission.launch(permissions.toTypedArray())
+                        }
+                    }) { Text(title) }
+                }
+            }
+        }
+        records.take(12).forEach { Text("${it.action.replaceFirstChar(Char::uppercaseChar)} · ${it.state.message}") }
+    }
+}
+
+@Composable
+fun ProductionKioskScreen(kiosk: ProductionKiosk, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var enabled by remember(kiosk) { mutableStateOf(false) }
+    var qr by remember(kiosk) { mutableStateOf<String?>(null) }
+    var message by remember(kiosk) { mutableStateOf("") }
+    val permissions = remember { LabPermissions.forEmitter(Build.VERSION.SDK_INT) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        enabled = missing(context, permissions).isEmpty()
+        if (!enabled) message = "Habilitá Bluetooth para iniciar el kiosco."
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { enabled = false }
+    LaunchedEffect(kiosk, enabled) {
+        while (enabled && isActive) {
+            val now = kiosk.trustedUnixMillis()
+            if (now == null || now < 15_000) {
+                message = "El kiosco necesita una hora sincronizada."
+                delay(1_000)
+                continue
+            }
+            val step = now / 15_000
+            val frame = kiosk.frame(step)
+            if (frame == null) {
+                message = "Falta una clave habilitada para esta ventana."
+                delay(1_000)
+                continue
+            }
+            val advertised = CompletableDeferred<Boolean>()
+            val emitter = RestartAdvertiser(context, Handler(Looper.getMainLooper()))
+            val data = AdvertiseData.Builder().setIncludeDeviceName(false).setIncludeTxPowerLevel(false)
+                .addServiceData(productionUuid, frame.ble).build()
+            try {
+                emitter.start(data, connectable = false, intervalMs = 100, listener = object : LabAdvertiser.Listener {
+                    override fun onStarted() { advertised.complete(true) }
+                    override fun onStartFailed(code: Int, name: String) { advertised.complete(false) }
+                    override fun onDataUpdated() = Unit
+                    override fun onDataFailed(code: Int, name: String) = Unit
+                    override fun onStopped() = Unit
+                })
+                val ok = withTimeoutOrNull(2_000) { advertised.await() } == true
+                if (ok && kiosk.trustedUnixMillis()?.div(15_000) == step) {
+                    qr = frame.text
+                    message = ""
+                    do {
+                        val clock = kiosk.trustedUnixMillis() ?: break
+                        if (clock / 15_000 != step) break
+                        delay(minOf((step + 1) * 15_000 - clock, 250))
+                    } while (isActive)
+                } else {
+                    message = "No se pudo emitir el anuncio Bluetooth."
+                }
+            } finally {
+                qr = null
+                emitter.stop()
+            }
+            delay(if (advertised.isCompleted && message.isEmpty()) 80 else 500)
+        }
+    }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Kiosco municipal", style = MaterialTheme.typography.headlineSmall)
+        Button(onClick = {
+            if (enabled) enabled = false
+            else if (missing(context, permissions).isEmpty()) enabled = true
+            else permission.launch(permissions.toTypedArray())
+        }) { Text(if (enabled) "Detener kiosco" else "Iniciar kiosco") }
+        if (message.isNotEmpty()) Text(message)
+        qr?.let { QrImage(it, Modifier.widthIn(max = 440.dp).fillMaxWidth().aspectRatio(1f)) }
+    }
+}
+
+private fun missing(context: Context, permissions: List<String>): List<String> =
+    permissions.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
