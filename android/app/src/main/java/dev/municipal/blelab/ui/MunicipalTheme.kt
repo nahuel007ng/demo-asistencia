@@ -14,12 +14,10 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -64,6 +63,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -184,21 +184,38 @@ fun MunicipalBackdrop(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun MunicipalPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun MunicipalPage(
+    modifier: Modifier = Modifier,
+    action: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val viewport = maxHeight
         val gutter = if (maxWidth < 360.dp) 12.dp else 20.dp
+        val pinAction = maxHeight < 520.dp || LocalDensity.current.fontScale >= 1.3f
         Column(
-            Modifier
-                .padding(horizontal = gutter)
-                .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .heightIn(min = viewport)
-                .padding(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            content = content,
-        )
+            Modifier.padding(horizontal = gutter).widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(),
+        ) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val viewport = maxHeight
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = viewport)
+                        .padding(vertical = if (pinAction) 8.dp else 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(
+                        if (pinAction) 12.dp else 16.dp,
+                        Alignment.CenterVertically,
+                    ),
+                ) {
+                    content()
+                    if (!pinAction) action()
+                }
+            }
+            if (pinAction) {
+                Box(Modifier.padding(vertical = 8.dp)) { action() }
+            }
+        }
     }
 }
 
@@ -289,41 +306,60 @@ fun CountdownRing(
 fun SectionBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val labels = listOf("Kiosco", "Fichar", "Laboratorio")
     val reduceMotion = LocalReduceMotion.current
-    MunicipalGlass(modifier.widthIn(max = 460.dp).fillMaxWidth(), RoundedCornerShape(28.dp)) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(4.dp).selectableGroup()) {
-            labels.forEachIndexed { index, label ->
-                val isSelected = index == selected
-                val selection by animateColorAsState(
-                    if (isSelected) MunicipalColors.sky.copy(alpha = 0.23f) else MunicipalColors.sky.copy(alpha = 0f),
-                    tween(if (reduceMotion) 0 else 180),
-                    label = "section",
-                )
-                val tint = if (isSelected) MunicipalColors.blue else MunicipalColors.navy
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(selection)
-                        .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(index) })
-                        .padding(horizontal = 2.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (index == 2) {
-                        Icon(Icons.Outlined.Science, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-                    } else {
-                        val icon = if (index == 0) R.drawable.ic_beacon else R.drawable.ic_qr_mark
-                        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-                    }
-                    Text(
-                        label,
-                        color = tint,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        textAlign = TextAlign.Center,
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelLarge
+    BoxWithConstraints(modifier.widthIn(max = 460.dp).fillMaxWidth()) {
+        val tabWidth = (maxWidth - 8.dp) / labels.size - 8.dp
+        val labelWidth = textMeasurer.measure(
+            labels.last(),
+            style = labelStyle.copy(fontWeight = FontWeight.Bold),
+            maxLines = 1,
+            softWrap = false,
+        ).size.width
+        val fit = with(density) { (tabWidth.toPx() / labelWidth).coerceIn(0.4f, 1f) }
+        val fittedStyle = with(density) {
+            labelStyle.copy(
+                fontSize = (labelStyle.fontSize.toPx() * fit).toSp(),
+                lineHeight = (labelStyle.lineHeight.toPx() * fit).toSp(),
+            )
+        }
+        MunicipalGlass(Modifier.fillMaxWidth(), RoundedCornerShape(28.dp)) {
+            Row(Modifier.fillMaxWidth().padding(4.dp).selectableGroup()) {
+                labels.forEachIndexed { index, label ->
+                    val isSelected = index == selected
+                    val selection by animateColorAsState(
+                        if (isSelected) MunicipalColors.sky.copy(alpha = 0.23f) else MunicipalColors.sky.copy(alpha = 0f),
+                        tween(if (reduceMotion) 0 else 180),
+                        label = "section",
                     )
+                    val tint = if (isSelected) MunicipalColors.blue else MunicipalColors.navy
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(selection)
+                            .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(index) })
+                            .padding(horizontal = 2.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (index == 2) {
+                            Icon(Icons.Outlined.Science, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                        } else {
+                            val icon = if (index == 0) R.drawable.ic_beacon else R.drawable.ic_qr_mark
+                            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                        }
+                        Text(
+                            label,
+                            color = tint,
+                            style = fittedStyle,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

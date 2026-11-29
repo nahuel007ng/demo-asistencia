@@ -132,7 +132,14 @@ private fun ResultPane(
     val captureBusy = state.capturePhase == "running" || state.capturePhase == "gap"
     val again = phase == "retry" || phase == "assisted"
     val accepted = phase == "accepted"
-    MunicipalPage(modifier) {
+    MunicipalPage(modifier, action = {
+        MunicipalAction(
+            text = if (again) "Intentar de nuevo" else "Fichar",
+            enabled = !captureBusy,
+            onClick = { viewModel.startCheckIn(onRequestPermissions) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }) {
         BrandLockup("Fichar asistencia")
         if (!state.capabilities.locationServiceEnabled) {
             Column {
@@ -179,12 +186,6 @@ private fun ResultPane(
         if (captureBusy) {
             Text("La captura de laboratorio está en curso.", color = MunicipalColors.ink)
         }
-        MunicipalAction(
-            text = if (again) "Intentar de nuevo" else "Fichar",
-            enabled = !captureBusy,
-            onClick = { viewModel.startCheckIn(onRequestPermissions) },
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 

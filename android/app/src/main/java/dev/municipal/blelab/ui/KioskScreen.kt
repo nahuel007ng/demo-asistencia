@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -71,11 +72,12 @@ private fun KioskCountdown(secondsRemaining: Int, modifier: Modifier = Modifier)
 
 @Composable
 fun BrandLockup(title: String, modifier: Modifier = Modifier) {
+    val logoHeight = if (LocalDensity.current.fontScale >= 1.3f) 58.dp else 72.dp
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Image(
             painter = painterResource(R.drawable.isologotipo_catamarca),
             contentDescription = "Municipalidad de San Fernando del Valle de Catamarca",
-            modifier = Modifier.height(72.dp),
+            modifier = Modifier.height(logoHeight),
             contentScale = ContentScale.Fit,
         )
         Text(
@@ -97,7 +99,30 @@ fun KioskScreen(
 ) {
     val kioskOnAir = state.emitterDesired && state.emitter.protocol == "kiosk"
     val otherOnAir = state.emitterDesired && state.emitter.protocol != "kiosk"
-    MunicipalPage(modifier) {
+    MunicipalPage(modifier, action = {
+        MunicipalAction(
+            text = if (kioskOnAir) "Detener kiosco" else "Iniciar kiosco",
+            enabled = !otherOnAir && (kioskOnAir || state.capabilities.canAdvertise || state.capabilities.securityException || !state.capabilities.bluetoothSupported),
+            onClick = {
+                if (kioskOnAir) {
+                    viewModel.stopEmitter()
+                } else {
+                    viewModel.editEmitter {
+                        it.copy(
+                            protocol = "kiosk",
+                            method = "restart",
+                            periodSeconds = Simulation.PERIOD_SECONDS,
+                            intervalMs = 100,
+                            connectable = false,
+                            fixedIdentifier = false,
+                        )
+                    }
+                    viewModel.startEmitter(onRequestPermissions)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }) {
         BrandLockup("Kiosco de asistencia")
         if (!state.capabilities.bluetoothEnabled) {
             Column {
@@ -113,7 +138,10 @@ fun KioskScreen(
             )
         }
         MunicipalGlass(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -142,27 +170,5 @@ fun KioskScreen(
                 }
             }
         }
-        MunicipalAction(
-            text = if (kioskOnAir) "Detener kiosco" else "Iniciar kiosco",
-            enabled = !otherOnAir && (kioskOnAir || state.capabilities.canAdvertise || state.capabilities.securityException || !state.capabilities.bluetoothSupported),
-            onClick = {
-                if (kioskOnAir) {
-                    viewModel.stopEmitter()
-                } else {
-                    viewModel.editEmitter {
-                        it.copy(
-                            protocol = "kiosk",
-                            method = "restart",
-                            periodSeconds = Simulation.PERIOD_SECONDS,
-                            intervalMs = 100,
-                            connectable = false,
-                            fixedIdentifier = false,
-                        )
-                    }
-                    viewModel.startEmitter(onRequestPermissions)
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }

@@ -77,17 +77,34 @@ struct MunicipalBackdrop: View {
     }
 }
 
-struct MunicipalPage<Content: View>: View {
+struct MunicipalPage<Content: View, Action: View>: View {
     @ViewBuilder var content: () -> Content
+    @ViewBuilder var action: () -> Action
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         GeometryReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16, content: content)
-                    .frame(maxWidth: 560, alignment: .leading)
-                    .padding(.horizontal, proxy.size.width < 360 ? 12 : 20)
-                    .padding(.vertical, 16)
-                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            let gutter: CGFloat = proxy.size.width < 360 ? 12 : 20
+            let pinAction = proxy.size.height < 520 || dynamicTypeSize >= .xxLarge
+            VStack(spacing: 0) {
+                GeometryReader { viewport in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: pinAction ? 12 : 16) {
+                            content()
+                            if !pinAction { action() }
+                        }
+                        .frame(maxWidth: 560, alignment: .leading)
+                        .padding(.horizontal, gutter)
+                        .padding(.vertical, pinAction ? 8 : 16)
+                        .frame(maxWidth: .infinity, minHeight: viewport.size.height)
+                    }
+                }
+                if pinAction {
+                    action()
+                        .frame(maxWidth: 560)
+                        .padding(.horizontal, gutter)
+                        .padding(.vertical, 8)
+                }
             }
         }
     }
@@ -151,13 +168,14 @@ extension View {
 
 struct BrandLockup: View {
     let title: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Image("isologotipo_catamarca.png", bundle: MunicipalAssets.bundle)
                 .resizable()
                 .scaledToFit()
-                .frame(height: 72)
+                .frame(height: dynamicTypeSize >= .xxLarge ? 58 : 72)
                 .accessibilityLabel("Municipalidad de San Fernando del Valle de Catamarca")
             Text(title)
                 .font(MunicipalType.bold(32, relativeTo: .largeTitle))
@@ -255,7 +273,8 @@ struct MunicipalSectionBar: View {
                     .accessibilityHidden(true)
                 Text(title)
                     .font(isSelected ? MunicipalType.bold(14, relativeTo: .subheadline) : MunicipalType.medium(14, relativeTo: .subheadline))
-                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
             }
             .foregroundStyle(isSelected ? MunicipalColors.blue : MunicipalColors.navy)
             .padding(.vertical, 4)

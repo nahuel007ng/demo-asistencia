@@ -119,6 +119,7 @@ struct CheckInScreen: View {
                     .font(MunicipalType.roman(15))
                     .foregroundStyle(MunicipalColors.ink)
             }
+        } action: {
             MunicipalAction(title: again ? "Intentar de nuevo" : "Fichar", enabled: !captureBusy) {
                 lab.startCheckIn()
             }
