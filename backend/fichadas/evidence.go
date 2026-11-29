@@ -54,6 +54,14 @@ func validateEvidence(e Evidence, lookup func(string, int64) (KioskKey, error)) 
 	if !tagOK || !bleOK {
 		return evidenceWindows{}, errEvidence
 	}
+	var marks [3][]byte
+	for i := range marks {
+		mark, ok := decode(fields[4+i], 16)
+		if !ok {
+			return evidenceWindows{}, errEvidence
+		}
+		marks[i] = mark
+	}
 	key, err := lookup(fields[1], step)
 	if err != nil {
 		return evidenceWindows{}, err
@@ -62,11 +70,7 @@ func validateEvidence(e Evidence, lookup func(string, int64) (KioskKey, error)) 
 		!hmac.Equal(tag, mac(mac(key.Secret, []byte("asis-qr-v3")), []byte(strings.Join(fields[:7], "|")))[:16]) {
 		return evidenceWindows{}, errEvidence
 	}
-	for i := 0; i < 3; i++ {
-		mark, ok := decode(fields[4+i], 16)
-		if !ok {
-			return evidenceWindows{}, errEvidence
-		}
+	for i, mark := range marks {
 		offset := int64(i - 1)
 		if offset < 0 && e.BLEMillis > e.QRMillis || offset > 0 && e.BLEMillis < e.QRMillis {
 			continue
