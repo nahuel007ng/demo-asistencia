@@ -60,6 +60,13 @@ La API resuelve el agente desde el token de la sesión. Verifica que la clave de
 
 La API obtiene el legajo del padrón. Obtiene la sede o cuadrilla del registro del kiosco en la ventana BLE validada. La solicitud prescinde de legajo, DNI, nombre, GPS, fotos, RSSI y secretos del kiosco.
 
+### Acuerdos pendientes de identidad
+
+El contrato de fichadas parte de una sesión vigente y una clave de instalación registrada. El responsable de backend y el equipo móvil deben acordar dos flujos.
+
+- **Sesión municipal.** Definir cómo obtiene y renueva la app el token del agente.
+- **Enrolamiento.** Definir cómo registra la app la clave pública de la instalación y cómo la API asigna el `kid` y vincula la clave al agente.
+
 ## Evidencia del kiosco
 
 El kiosco Android cambia el QR y reinicia el anuncio BLE en cada ventana. Cada ventana dura 15 segundos y usa `T = floor(unix_utc_seconds / 15)`. El kiosco y la API comparten un secreto aleatorio de 32 bytes por kiosco y versión de clave. La app del agente compara huellas públicas. La API autentica la evidencia con el secreto.
