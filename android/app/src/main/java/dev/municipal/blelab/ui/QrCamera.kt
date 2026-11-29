@@ -10,8 +10,12 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -36,48 +40,54 @@ fun BitMatrix.toQrBitmap(): Bitmap {
 @Composable
 fun QrImage(text: String, modifier: Modifier = Modifier) {
     val bitmap = remember(text) { QrMatrix.encode(text).toQrBitmap().asImageBitmap() }
-    Image(bitmap = bitmap, contentDescription = "QR del kiosco", modifier = modifier)
+    Image(bitmap = bitmap, contentDescription = "QR del kiosco", modifier = modifier, filterQuality = FilterQuality.None)
 }
 
 @Composable
 fun QrCamera(onText: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    AndroidView(
-        modifier = modifier,
-        factory = { viewContext ->
-            val previewView = PreviewView(viewContext)
-            val future = ProcessCameraProvider.getInstance(viewContext)
-            future.addListener({
-                val provider = try {
-                    future.get()
-                } catch (_: Exception) {
-                    return@addListener
-                }
-                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
-                val analysis = ImageAnalysis.Builder()
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .build()
-                analysis.setAnalyzer(ContextCompat.getMainExecutor(viewContext)) { image ->
-                    val text = decodeQr(image)
-                    image.close()
-                    if (text != null) onText(text)
-                }
-                try {
-                    provider.unbindAll()
-                    provider.bindToLifecycle(
-                        lifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview,
-                        analysis,
-                    )
-                } catch (_: Exception) {
-                    // La fichada ya registró si faltaba el permiso.
-                }
-            }, ContextCompat.getMainExecutor(viewContext))
-            previewView
-        },
-    )
+    val currentOnText by rememberUpdatedState(onText)
+    val previewView = remember(context) {
+        PreviewView(context).apply {
+            // A TextureView keeps the preview inside the Compose clip.
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
+    AndroidView(modifier = modifier, factory = { previewView })
+    DisposableEffect(previewView, lifecycleOwner) {
+        val executor = ContextCompat.getMainExecutor(context)
+        val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+        val analysis = ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+        var boundProvider: ProcessCameraProvider? = null
+        var disposed = false
+        analysis.setAnalyzer(executor) { image ->
+            val result = try {
+                decodeQr(image)
+            } finally {
+                image.close()
+            }
+            if (!disposed && result != null) currentOnText(result)
+        }
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            if (disposed) return@addListener
+            try {
+                val provider = future.get()
+                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                boundProvider = provider
+            } catch (_: Exception) {
+                // The check-in flow handles permission and timeout feedback.
+            }
+        }, executor)
+        onDispose {
+            disposed = true
+            analysis.clearAnalyzer()
+            boundProvider?.unbind(preview, analysis)
+        }
+    }
 }
 
 internal fun decodeQr(image: ImageProxy): String? {

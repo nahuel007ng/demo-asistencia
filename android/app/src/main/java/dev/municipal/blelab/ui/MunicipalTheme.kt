@@ -1,36 +1,40 @@
 package dev.municipal.blelab.ui
 
 import android.app.Activity
-import android.graphics.RenderEffect
-import android.graphics.Shader
-import android.os.Build
 import android.provider.Settings
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
@@ -44,35 +48,39 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import dev.municipal.blelab.R
 
 object MunicipalColors {
-    val background = Color(0xFFFFFFFF)
+    val background = Color.White
     val surface = Color(0xFFF9FAFB)
     val ink = Color(0xFF111827)
     val muted = Color(0xFF6B7280)
+    val navy = Color(0xFF002454)
     val blue = Color(0xFF0F4C94)
     val sky = Color(0xFF45B5DB)
     val action = Color(0xFFF0901B)
-    val success = Color(0xFF45803B)
+    val teal = Color(0xFF005151)
     val error = Color(0xFFDC2626)
-    val wash = Color(0x3345B5DB)
 }
 
 val LocalReduceMotion = staticCompositionLocalOf { false }
@@ -84,19 +92,23 @@ private val MunicipalFont = FontFamily(
     Font(R.font.helvetica_neue_bold, FontWeight.Bold),
 )
 
-private val MunicipalTypography = Typography(
-    headlineLarge = TextStyle(fontFamily = MunicipalFont, fontWeight = FontWeight.Bold),
-    headlineSmall = TextStyle(fontFamily = MunicipalFont, fontWeight = FontWeight.Bold),
-    titleLarge = TextStyle(fontFamily = MunicipalFont, fontWeight = FontWeight.Bold),
-    titleMedium = TextStyle(fontFamily = MunicipalFont, fontWeight = FontWeight.Medium),
-    titleSmall = TextStyle(fontFamily = MunicipalFont, fontWeight = FontWeight.Medium),
-    bodyLarge = TextStyle(fontFamily = MunicipalFont, fontWeight = FontWeight.Normal),
-    bodyMedium = TextStyle(fontFamily = MunicipalFont, fontWeight = FontWeight.Normal),
-    bodySmall = TextStyle(fontFamily = MunicipalFont, fontWeight = FontWeight.Normal),
-    labelLarge = TextStyle(fontFamily = MunicipalFont, fontWeight = FontWeight.Medium),
-    labelMedium = TextStyle(fontFamily = MunicipalFont, fontWeight = FontWeight.Medium),
-    labelSmall = TextStyle(fontFamily = MunicipalFont, fontWeight = FontWeight.Medium),
-)
+private fun TextStyle.municipal() = copy(fontFamily = MunicipalFont)
+
+private val MunicipalTypography = with(Typography()) {
+    Typography(
+        headlineLarge = headlineLarge.municipal().copy(fontWeight = FontWeight.Bold),
+        headlineSmall = headlineSmall.municipal().copy(fontWeight = FontWeight.Bold),
+        titleLarge = titleLarge.municipal().copy(fontWeight = FontWeight.Bold),
+        titleMedium = titleMedium.municipal(),
+        titleSmall = titleSmall.municipal(),
+        bodyLarge = bodyLarge.municipal(),
+        bodyMedium = bodyMedium.municipal(),
+        bodySmall = bodySmall.municipal(),
+        labelLarge = labelLarge.municipal(),
+        labelMedium = labelMedium.municipal(),
+        labelSmall = labelSmall.municipal(),
+    )
+}
 
 private val MunicipalScheme = lightColorScheme(
     primary = MunicipalColors.blue,
@@ -145,47 +157,71 @@ fun ProvideMunicipalAccessibility(content: @Composable () -> Unit) {
 }
 
 @Composable
+fun MunicipalBackdrop(modifier: Modifier = Modifier) {
+    val solid = LocalReduceTransparency.current
+    Box(modifier.background(MunicipalColors.background).drawWithCache {
+        val radius = maxOf(size.width * 0.72f, size.height * 0.42f, 1f)
+        val sky = Brush.radialGradient(
+            0f to MunicipalColors.sky.copy(alpha = 0.26f),
+            0.52f to MunicipalColors.sky.copy(alpha = 0.10f),
+            1f to MunicipalColors.sky.copy(alpha = 0f),
+            center = Offset(size.width * 0.12f, size.height * 0.12f),
+            radius = radius,
+        )
+        val blue = Brush.radialGradient(
+            0f to MunicipalColors.blue.copy(alpha = 0.12f),
+            1f to MunicipalColors.blue.copy(alpha = 0f),
+            center = Offset(size.width * 0.92f, size.height * 0.84f),
+            radius = radius,
+        )
+        onDrawBehind {
+            if (!solid) {
+                drawRect(sky)
+                drawRect(blue)
+            }
+        }
+    })
+}
+
+@Composable
+fun MunicipalPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val viewport = maxHeight
+        val gutter = if (maxWidth < 360.dp) 12.dp else 20.dp
+        Column(
+            Modifier
+                .padding(horizontal = gutter)
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = viewport)
+                .padding(vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            content = content,
+        )
+    }
+}
+
+@Composable
 fun MunicipalGlass(
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(28.dp),
+    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val solid = LocalReduceTransparency.current
-    Box(modifier = modifier.shadow(elevation = if (solid) 0.dp else 10.dp, shape = shape, clip = false)) {
-        Box(Modifier.matchParentSize().clip(shape)) {
-            if (solid) {
-                Box(Modifier.fillMaxSize().background(MunicipalColors.surface))
-            } else {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                renderEffect = RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP)
-                                    .asComposeRenderEffect()
-                            }
-                        }
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.92f),
-                                    MunicipalColors.sky.copy(alpha = 0.16f),
-                                    Color.White.copy(alpha = 0.86f),
-                                ),
-                            ),
-                        ),
-                )
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(12.dp)
-                        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.75f), Color.Transparent))),
-                )
-            }
-        }
-        Box(modifier = Modifier.clip(shape), content = content)
-    }
+    val glaze = Brush.linearGradient(
+        listOf(Color.White.copy(alpha = 0.76f), MunicipalColors.sky.copy(alpha = 0.10f), MunicipalColors.blue.copy(alpha = 0.06f)),
+    )
+    val rim = Brush.linearGradient(
+        listOf(Color.White, MunicipalColors.sky.copy(alpha = 0.42f), MunicipalColors.blue.copy(alpha = 0.22f)),
+    )
+    Box(
+        modifier
+            .background(if (solid) MunicipalColors.surface else Color.White.copy(alpha = 0.86f), shape)
+            .then(if (solid) Modifier else Modifier.background(glaze, shape))
+            .border(1.dp, rim, shape),
+        content = content,
+    )
 }
 
 @Composable
@@ -195,28 +231,19 @@ fun MunicipalAction(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val reduceMotion = LocalReduceMotion.current
-    val alpha by animateFloatAsState(
-        targetValue = if (pressed && enabled && !reduceMotion) 0.72f else 1f,
-        animationSpec = tween(if (reduceMotion) 0 else 120),
-        label = "action-press",
-    )
     Button(
         onClick = onClick,
         enabled = enabled,
-        interactionSource = interaction,
-        modifier = modifier.heightIn(min = 48.dp).graphicsLayer { this.alpha = alpha },
-        shape = RoundedCornerShape(percent = 50),
+        modifier = modifier.heightIn(min = 52.dp),
+        shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = MunicipalColors.action,
             contentColor = MunicipalColors.ink,
-            disabledContainerColor = MunicipalColors.action.copy(alpha = 0.38f),
-            disabledContentColor = MunicipalColors.ink.copy(alpha = 0.38f),
+            disabledContainerColor = MunicipalColors.surface,
+            disabledContentColor = MunicipalColors.muted,
         ),
     ) {
-        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
 }
 
@@ -226,6 +253,7 @@ fun CountdownRing(
     secondsLabel: String,
     caption: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val shown by animateFloatAsState(
@@ -233,81 +261,69 @@ fun CountdownRing(
         animationSpec = tween(if (reduceMotion) 0 else 200),
         label = "ring",
     )
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize().padding(8.dp)) {
-                val stroke = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
-                drawArc(
-                    color = MunicipalColors.blue.copy(alpha = 0.15f),
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    style = stroke,
-                )
-                drawArc(
-                    color = MunicipalColors.blue,
-                    startAngle = -90f,
-                    sweepAngle = 360f * shown,
-                    useCenter = false,
-                    style = stroke,
-                )
+    Row(
+        modifier.clearAndSetSemantics { contentDescription = "$secondsLabel $caption" },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(if (compact) 56.dp else 68.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().padding(5.dp)) {
+                val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+                drawArc(MunicipalColors.blue.copy(alpha = 0.17f), -90f, 360f, false, style = stroke)
+                drawArc(MunicipalColors.blue, -90f, 360f * shown, false, style = stroke)
             }
             Text(
                 secondsLabel,
-                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                color = MunicipalColors.ink,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                fontSize = if (compact) 17.sp else 20.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                color = MunicipalColors.navy,
             )
         }
-        Text(caption, style = MaterialTheme.typography.bodySmall, color = MunicipalColors.muted)
+        Text(caption, style = MaterialTheme.typography.bodyMedium, color = MunicipalColors.navy)
     }
 }
 
 @Composable
-fun SectionBar(
-    labels: List<String>,
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun SectionBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val labels = listOf("Kiosco", "Fichar", "Laboratorio")
     val reduceMotion = LocalReduceMotion.current
-    MunicipalGlass(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp)) {
-            val itemWidth = maxWidth / labels.size
-            val target = itemWidth * selected
-            val offset = if (reduceMotion) {
-                target
-            } else {
-                animateDpAsState(
-                    targetValue = target,
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
+    MunicipalGlass(modifier.widthIn(max = 460.dp).fillMaxWidth(), RoundedCornerShape(28.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(4.dp).selectableGroup()) {
+            labels.forEachIndexed { index, label ->
+                val isSelected = index == selected
+                val selection by animateColorAsState(
+                    if (isSelected) MunicipalColors.sky.copy(alpha = 0.23f) else MunicipalColors.sky.copy(alpha = 0f),
+                    tween(if (reduceMotion) 0 else 180),
                     label = "section",
-                ).value
-            }
-            Box(
-                Modifier
-                    .offset(x = offset)
-                    .padding(4.dp)
-                    .width(itemWidth - 8.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MunicipalColors.blue.copy(alpha = 0.12f)),
-            )
-            Row(Modifier.fillMaxSize()) {
-                labels.forEachIndexed { index, label ->
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clickable(role = Role.Tab, onClick = { onSelect(index) }),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            label,
-                            color = if (index == selected) MunicipalColors.blue else MunicipalColors.muted,
-                            fontWeight = if (index == selected) FontWeight.Bold else FontWeight.Medium,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                )
+                val tint = if (isSelected) MunicipalColors.blue else MunicipalColors.navy
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(selection)
+                        .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(index) })
+                        .padding(horizontal = 2.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (index == 2) {
+                        Icon(Icons.Outlined.Science, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                    } else {
+                        val icon = if (index == 0) R.drawable.ic_beacon else R.drawable.ic_qr_mark
+                        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
                     }
+                    Text(
+                        label,
+                        color = tint,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }

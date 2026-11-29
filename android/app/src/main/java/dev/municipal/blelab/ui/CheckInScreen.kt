@@ -1,21 +1,23 @@
 package dev.municipal.blelab.ui
 
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,11 +25,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.municipal.blelab.R
 import dev.municipal.blelab.core.CheckInCopy
@@ -42,49 +49,72 @@ fun CheckInScreen(
     onOpenLocationSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val check = state.checkIn
-    val phase = if (check.listening) "listening" else check.phase.ifEmpty { "idle" }
-    val reduceMotion = LocalReduceMotion.current
-    val fade = if (reduceMotion) 0 else 250
-    Box(modifier.fillMaxSize().background(MunicipalColors.background)) {
-        AnimatedContent(
-            targetState = phase,
-            transitionSpec = { fadeIn(tween(fade)) togetherWith fadeOut(tween(fade)) },
-            label = "fichada",
-        ) { current ->
-            if (current == "listening") {
-                ListeningPane(state, viewModel)
-            } else {
-                ResultPane(state, current, onRequestPermissions, onOpenLocationSettings, viewModel)
+    if (state.checkIn.listening) {
+        ListeningPane(state, viewModel, modifier)
+    } else {
+        ResultPane(state, onRequestPermissions, onOpenLocationSettings, viewModel, modifier)
+    }
+}
+
+@Composable
+private fun ListeningPane(state: LabUiState, viewModel: LabViewModel, modifier: Modifier) {
+    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val wide = maxWidth >= 620.dp && maxHeight < maxWidth * 0.75f
+        val cameraHeight = if (wide) {
+            (maxHeight - 24.dp).coerceIn(120.dp, 400.dp)
+        } else {
+            (maxHeight * 0.57f).coerceIn(120.dp, 400.dp)
+        }
+        val layout = Modifier
+            .padding(horizontal = 12.dp)
+            .widthIn(max = if (wide) 860.dp else 520.dp)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 12.dp)
+        if (wide) {
+            Row(layout, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                CameraPane(viewModel::onQrText, Modifier.weight(1.2f).height(cameraHeight))
+                ListeningStatus(state, Modifier.weight(1f))
+            }
+        } else {
+            Column(layout, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                CameraPane(viewModel::onQrText, Modifier.fillMaxWidth().height(cameraHeight))
+                ListeningStatus(state, Modifier.fillMaxWidth())
             }
         }
     }
 }
 
 @Composable
-private fun ListeningPane(state: LabUiState, viewModel: LabViewModel) {
+private fun CameraPane(onText: (String) -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(24.dp)
+    Box(modifier.clip(shape).background(MunicipalColors.navy).border(1.dp, Color.White.copy(alpha = 0.42f), shape)) {
+        QrCamera(onText = onText, modifier = Modifier.matchParentSize())
+        ViewfinderFrame(Modifier.matchParentSize())
+    }
+}
+
+@Composable
+private fun ListeningStatus(state: LabUiState, modifier: Modifier) {
     val check = state.checkIn
     val elapsed = (SystemClock.elapsedRealtime() - check.startedElapsed).coerceAtLeast(0L)
-    val remaining = ((Simulation.CHECKIN_LIMIT_MS - elapsed).coerceAtLeast(0L) / 1000L).toInt()
-    Box(Modifier.fillMaxSize()) {
-        QrCamera(onText = viewModel::onQrText, modifier = Modifier.fillMaxSize())
-        ViewfinderFrame(Modifier.fillMaxSize())
-        MunicipalGlass(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(16.dp),
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(CheckInCopy.LISTENING, color = MunicipalColors.ink, style = MaterialTheme.typography.titleMedium)
-                StatusLine(R.drawable.ic_qr_mark, "QR leído", seen = check.qrText != null)
-                StatusLine(R.drawable.ic_beacon, "Baliza oída", seen = check.bleIdentifier != null)
-                CountdownRing(
-                    progress = (Simulation.CHECKIN_LIMIT_MS - elapsed).coerceAtLeast(0L) / Simulation.CHECKIN_LIMIT_MS.toFloat(),
-                    secondsLabel = remaining.toString(),
-                    caption = "segundos para cerrar el par",
-                )
-            }
+    val remaining = (Simulation.CHECKIN_LIMIT_MS - elapsed).coerceAtLeast(0L)
+    MunicipalGlass(modifier) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                CheckInCopy.LISTENING,
+                color = MunicipalColors.navy,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+            StatusLine(R.drawable.ic_qr_mark, "QR leído", seen = check.qrText != null)
+            StatusLine(R.drawable.ic_beacon, "Baliza oída", seen = check.bleIdentifier != null)
+            CountdownRing(
+                progress = remaining / Simulation.CHECKIN_LIMIT_MS.toFloat(),
+                secondsLabel = ((remaining + 999) / 1000).toString(),
+                caption = "segundos para cerrar el par",
+                compact = true,
+            )
         }
     }
 }
@@ -92,56 +122,63 @@ private fun ListeningPane(state: LabUiState, viewModel: LabViewModel) {
 @Composable
 private fun ResultPane(
     state: LabUiState,
-    phase: String,
     onRequestPermissions: (List<String>) -> Unit,
     onOpenLocationSettings: () -> Unit,
     viewModel: LabViewModel,
+    modifier: Modifier,
 ) {
     val check = state.checkIn
+    val phase = check.phase
     val captureBusy = state.capturePhase == "running" || state.capturePhase == "gap"
     val again = phase == "retry" || phase == "assisted"
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        BrandLockup()
+    val accepted = phase == "accepted"
+    MunicipalPage(modifier) {
+        BrandLockup("Fichar asistencia")
         if (!state.capabilities.locationServiceEnabled) {
-            Text(
-                "La ubicación del sistema está apagada. En varios Android el escaneo no arranca sin ella.",
-                color = MunicipalColors.ink,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            TextButton(onClick = onOpenLocationSettings) { Text("Abrir ajustes de ubicación") }
+            Column {
+                Text(
+                    "La ubicación del sistema está apagada. En varios Android el escaneo no arranca sin ella.",
+                    color = MunicipalColors.ink,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = onOpenLocationSettings) { Text("Abrir ajustes de ubicación") }
+            }
         }
-        if (phase == "accepted" || phase == "retry" || phase == "assisted") {
-            MunicipalGlass(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(if (phase == "accepted") R.drawable.ic_check_mark else R.drawable.ic_alert),
-                            contentDescription = null,
-                            tint = if (phase == "accepted") MunicipalColors.success else MunicipalColors.action,
-                            modifier = Modifier.size(28.dp),
-                        )
-                        Text(check.message, color = MunicipalColors.ink, style = MaterialTheme.typography.titleLarge)
+        MunicipalGlass(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                    val icon = when {
+                        accepted -> R.drawable.ic_check_mark
+                        again -> R.drawable.ic_alert
+                        else -> R.drawable.ic_qr_mark
                     }
-                    if (phase == "accepted") {
-                        check.qrText?.let {
-                            Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MunicipalColors.ink)
-                        }
-                        Text(
-                            "BLE ${formatCode(check.bleIdentifier)} · ventana ${check.step ?: "—"}",
-                            color = MunicipalColors.muted,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                    Icon(
+                        painter = painterResource(icon),
+                        contentDescription = null,
+                        tint = if (accepted) MunicipalColors.teal else MunicipalColors.blue,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        if (accepted || again) check.message else "Acercá el teléfono al kiosco y apuntá al QR.",
+                        color = MunicipalColors.navy,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                if (accepted) {
+                    check.qrText?.let {
+                        Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MunicipalColors.ink)
                     }
+                    Text(
+                        "BLE ${formatCode(check.bleIdentifier)} · ventana ${check.step ?: "—"}",
+                        color = MunicipalColors.navy,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
         }
         if (captureBusy) {
-            Text("La captura de laboratorio está en curso.", color = MunicipalColors.muted)
+            Text("La captura de laboratorio está en curso.", color = MunicipalColors.ink)
         }
-        Box(Modifier.weight(1f))
         MunicipalAction(
             text = if (again) "Intentar de nuevo" else "Fichar",
             enabled = !captureBusy,
@@ -153,17 +190,13 @@ private fun ResultPane(
 
 @Composable
 private fun StatusLine(icon: Int, label: String, seen: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = null,
-            tint = if (seen) MunicipalColors.success else MunicipalColors.muted,
-        )
+    val tint = if (seen) MunicipalColors.teal else MunicipalColors.navy
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Text(
             if (seen) label else "$label, todavía no",
-            color = MunicipalColors.ink,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (seen) FontWeight.Medium else FontWeight.Normal,
+            color = tint,
+            style = if (seen) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
         )
     }
 }
@@ -171,23 +204,24 @@ private fun StatusLine(icon: Int, label: String, seen: Boolean) {
 @Composable
 private fun ViewfinderFrame(modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        val inset = 48.dp.toPx()
-        val arm = 28.dp.toPx()
-        val stroke = 3.dp.toPx()
-        val color = Color.White
-        val left = inset
-        val top = inset
-        val right = size.width - inset
-        val bottom = size.height - inset - 180.dp.toPx()
-        fun corner(x: Float, y: Float, dx: Float, dy: Float) {
-            drawLine(color, Offset(x, y), Offset(x + dx, y), stroke)
-            drawLine(color, Offset(x, y), Offset(x, y + dy), stroke)
+        val side = (size.minDimension * 0.68f).coerceAtMost(280.dp.toPx())
+        val arm = (side * 0.18f).coerceAtMost(28.dp.toPx())
+        val left = (size.width - side) / 2
+        val top = (size.height - side) / 2
+        val right = left + side
+        val bottom = top + side
+        val frame = Path().apply {
+            fun corner(x: Float, y: Float, dx: Float, dy: Float) {
+                moveTo(x, y + dy)
+                lineTo(x, y)
+                lineTo(x + dx, y)
+            }
+            corner(left, top, arm, arm)
+            corner(right, top, -arm, arm)
+            corner(left, bottom, arm, -arm)
+            corner(right, bottom, -arm, -arm)
         }
-        corner(left, top, arm, arm)
-        corner(right, top, -arm, arm)
-        corner(left, bottom, arm, -arm)
-        corner(right, bottom, -arm, -arm)
+        drawPath(frame, Color.Black.copy(alpha = 0.64f), style = Stroke(6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(frame, Color.White, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
-
-
