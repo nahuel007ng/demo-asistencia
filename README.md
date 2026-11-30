@@ -180,7 +180,9 @@ La visita de referencia, con el kiosco ya anunciando, es de unos 15 segundos en 
 
 La radio BLE ya está elegida. La simulación QR + BLE está en la app y no llama a la red. La codificación está en [`protocol/SPEC.md`](protocol/SPEC.md), sección C. El detalle operativo está en [`results/ESTADO.md`](results/ESTADO.md).
 
-En Android, el protocolo Kiosco muestra el QR y anuncia el BLE propio con Reiniciar. En el receptor de Android y de iOS, Fichar abre la cámara y el BLE a la vez. Si el mock del teléfono acepta el par, la pantalla dice `Ingreso correcto`. El registro se exporta como hasta ahora.
+En Android, el protocolo Kiosco muestra el QR y anuncia el BLE propio con Reiniciar. La pantalla dedica el espacio principal al QR y mantiene visibles el estado de la baliza, la cuenta regresiva y el botón del kiosco.
+
+En el receptor de Android y de iOS, Fichar abre la cámara y el BLE a la vez. El panel muestra **Fichada de prueba correcta** si el teléfono acepta el par. Si falta un par válido o un permiso, muestra **No se pudo fichar** y el motivo. Los datos del ensayo se pueden exportar desde Laboratorio.
 
 Falta la pasada en el Pad Pro, el Note 14 y el iPhone 11, con los relojes a menos de unos 15 segundos.
 

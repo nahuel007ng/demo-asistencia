@@ -135,7 +135,7 @@ Ese valor BLE entra en el `uint32` del anuncio de 9 bytes que ya se midió. El m
 
 Un par es válido si el QR trae ese `kiosco_id`, el token es el TOTP de su `step`, el BLE es el valor de ese `step` o de uno contiguo, y el `step` está a lo sumo a una ventana del reloj del teléfono. Así una foto vieja no pasa, y una lectura en el cambio de ventana sí. Antes de probar en hardware, el reloj del kiosco y el del receptor tienen que estar a menos de unos 15 segundos. Si difieren un minuto, el ensayo falla aunque la radio esté bien.
 
-Los 15 segundos de espera empiezan cuando la persona inicia la fichada, con la cámara y el BLE a la vez, y terminan al primer par válido. Este corte no pide entrada ni salida, legajo ni firma, y no arma una cola para un servidor. Si el mock acepta, la pantalla dice `Ingreso correcto` y muestra el texto del QR, el identificador BLE y la ventana.
+Los 15 segundos de espera empiezan cuando la persona inicia la fichada, con la cámara y el BLE a la vez, y terminan al primer par válido. El ensayo muestra el resultado junto con el texto del QR, el identificador BLE y la ventana. El [README](../README.md) describe la interfaz actual.
 
 En Android el modo Kiosco está en el emisor. Deja la radio en BLE propio, Reiniciar, 15 segundos, 100 ms y no conectable. El modo que anuncia el índice de ventana sigue en iBeacon y en BLE propio. En el receptor, Android e iOS, el botón Fichar abre la cámara y el BLE propio. La serie de capturas de 5 segundos no se usa para esa fichada. Kiosco y receptor exportan el mismo CSV y JSON. `qr_shown` y `checkin` quedan en ese registro.
 
