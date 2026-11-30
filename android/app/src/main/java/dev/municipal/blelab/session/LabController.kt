@@ -136,6 +136,20 @@ class LabController(
         }
     }
 
+    fun prepararFichada() {
+        onThread { uiState.update { it.copy(checkIn = CheckInUi(phase = "preparando", failures = it.checkIn.failures)) } }
+    }
+
+    fun indicarFalloDeFichada(motivo: String, requiereAjustes: Boolean = false) {
+        onThread {
+            uiState.update {
+                it.copy(checkIn = CheckInUi(
+                    phase = "bloqueada", message = motivo, failures = it.checkIn.failures, requiereAjustes = requiereAjustes,
+                ))
+            }
+        }
+    }
+
     fun startEmitter() {
         onThread { startEmitterOnThread() }
     }
@@ -741,17 +755,20 @@ class LabController(
     private fun startCheckInOnThread() {
         if (capture?.phase == CapturePhase.RUNNING || capture?.phase == CapturePhase.GAP) {
             publish(status = "La captura de laboratorio está en curso")
+            indicarFalloDeFichada("Esperá a que termine la captura de laboratorio.")
             return
         }
         val missing = missingCheckInPermissions()
         if (missing.isNotEmpty()) {
             reject("receiver", EventTypes.PERMISSION_MISSING, "PERMISSION", missing.joinToString(","), "Faltan permisos para fichar")
+            indicarFalloDeFichada("Habilitá los permisos de la app desde los ajustes.", requiereAjustes = true)
             return
         }
         val caps = probeCapabilities(context)
         refreshCapabilities(caps)
         if (!caps.bluetoothEnabled) {
             reject("receiver", EventTypes.ERROR, "BLUETOOTH_OFF", "Bluetooth apagado", "Bluetooth está apagado")
+            indicarFalloDeFichada("Encendé Bluetooth para fichar.")
             return
         }
         val owned = !uiState.value.receiverDesired
@@ -760,7 +777,10 @@ class LabController(
         }
         if (owned) {
             startReceiverOnThread()
-            if (!uiState.value.receiverDesired) return
+            if (!uiState.value.receiverDesired) {
+                indicarFalloDeFichada(uiState.value.status)
+                return
+            }
         } else {
             stopReceiverRadio(log = false)
             startReceiverRadio()

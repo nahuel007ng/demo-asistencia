@@ -114,6 +114,7 @@ final class LabController: ObservableObject {
 
     func startReceiver() {
         if state.receiver.expectedInvalid {
+            informarFalloDeFichadaPreparada("Corregí el código esperado en Laboratorio.")
             reject(
                 type: EventTypes.error,
                 errorCode: "BAD_EXPECTED",
@@ -187,10 +188,12 @@ final class LabController: ObservableObject {
     }
 
     func startCheckIn() {
+        guard !state.checkIn.listening && state.checkIn.phase != "preparando" else { return }
         if capture != nil && state.capturePhase != CapturePhase.idle.rawValue {
             publish(status: "La captura de laboratorio está en curso")
             return
         }
+        state.checkIn = CheckInUi(phase: "preparando", failures: state.checkIn.failures)
         AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
             DispatchQueue.main.async {
                 self?.continueCheckIn(cameraGranted: granted)
@@ -243,7 +246,7 @@ final class LabController: ObservableObject {
             }
             if status == .denied || status == .restricted {
                 startPending = false
-                checkInArmWhenReady = false
+                informarFalloDeFichadaPreparada("Habilitá el permiso de ubicación desde los ajustes.")
                 reject(
                     type: EventTypes.permissionMissing,
                     errorCode: "PERMISSION",
@@ -259,7 +262,7 @@ final class LabController: ObservableObject {
             return
         case .unauthorized:
             startPending = false
-            checkInArmWhenReady = false
+            informarFalloDeFichadaPreparada("Habilitá el permiso de Bluetooth desde los ajustes.")
             reject(
                 type: EventTypes.permissionMissing,
                 errorCode: "PERMISSION",
@@ -269,7 +272,7 @@ final class LabController: ObservableObject {
             return
         case .poweredOff:
             startPending = false
-            checkInArmWhenReady = false
+            informarFalloDeFichadaPreparada("Encendé Bluetooth para fichar.")
             reject(
                 type: EventTypes.error,
                 errorCode: "BLUETOOTH_OFF",
@@ -279,7 +282,7 @@ final class LabController: ObservableObject {
             return
         case .unsupported:
             startPending = false
-            checkInArmWhenReady = false
+            informarFalloDeFichadaPreparada("Este equipo no admite Bluetooth de baja energía.")
             reject(
                 type: EventTypes.error,
                 errorCode: "NO_BLUETOOTH",
@@ -294,7 +297,10 @@ final class LabController: ObservableObject {
             return
         }
         startPending = false
-        guard ensureStore() else { return }
+        guard ensureStore() else {
+            informarFalloDeFichadaPreparada("No se pudo abrir el registro de laboratorio.")
+            return
+        }
         loggedPacketPeriod = nil
         state.receiverDesired = true
         record(type: EventTypes.sessionStart)
@@ -678,6 +684,7 @@ final class LabController: ObservableObject {
 
     private func continueCheckIn(cameraGranted: Bool) {
         guard cameraGranted else {
+            indicarFalloDeFichada("Habilitá la cámara en los ajustes para fichar.")
             reject(
                 type: EventTypes.permissionMissing,
                 errorCode: "PERMISSION",
@@ -702,6 +709,16 @@ final class LabController: ObservableObject {
         stopRadio(log: false)
         startRadio()
         armCheckIn(ownsScan: false)
+    }
+
+    private func informarFalloDeFichadaPreparada(_ motivo: String) {
+        guard checkInArmWhenReady else { return }
+        checkInArmWhenReady = false
+        indicarFalloDeFichada(motivo)
+    }
+
+    private func indicarFalloDeFichada(_ motivo: String) {
+        state.checkIn = CheckInUi(phase: "bloqueada", message: motivo, failures: state.checkIn.failures)
     }
 
     private func armCheckIn(ownsScan: Bool) {

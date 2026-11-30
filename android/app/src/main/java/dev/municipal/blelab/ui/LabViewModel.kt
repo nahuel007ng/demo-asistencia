@@ -61,6 +61,7 @@ class LabViewModel : ViewModel() {
 
     fun startCheckIn(ask: (List<String>) -> Unit) {
         val current = controller ?: return
+        current.prepararFichada()
         val missing = current.missingCheckInPermissions()
         if (missing.isNotEmpty()) {
             pending = "checkin"
@@ -91,6 +92,9 @@ class LabViewModel : ViewModel() {
         if (denied.isNotEmpty()) {
             val role = if (pending == "emitter") "emitter" else "receiver"
             current?.logPermissionMissing(role, denied)
+            if (pending == "checkin") {
+                current?.indicarFalloDeFichada("Habilitá los permisos de la app desde los ajustes.", requiereAjustes = true)
+            }
             pending = null
             return
         }

@@ -1,15 +1,24 @@
 import SwiftUI
 import UIKit
+import AVFoundation
 
 struct CheckInScreen: View {
     @ObservedObject var lab: LabController
 
     var body: some View {
-        if lab.state.checkIn.listening {
-            listening
-        } else {
-            result
+        Group {
+            if lab.state.checkIn.listening {
+                listening
+            } else {
+                result
+            }
         }
+        .anunciarResultadoFichada(resultado)
+    }
+
+    private var resultado: ResultadoFichada? {
+        let fichada = lab.state.checkIn
+        return ResultadoFichada.laboratorio(fase: fichada.phase, motivo: fichada.message)
     }
 
     private var listening: some View {
@@ -80,47 +89,51 @@ struct CheckInScreen: View {
 
     private var result: some View {
         let check = lab.state.checkIn
-        let again = check.phase == "retry" || check.phase == "assisted"
+        let resultadoActual = resultado
+        let reintento = resultadoActual?.tono == .error
         let accepted = check.phase == "accepted"
         let captureBusy = lab.state.capturePhase == "running" || lab.state.capturePhase == "gap"
+        let permisoCamara = AVCaptureDevice.authorizationStatus(for: .video)
         return MunicipalPage {
-            BrandLockup(title: "Fichar asistencia")
-            if lab.state.locationState == "denegada" || lab.state.bluetoothState == "sin permiso" {
+            if let resultadoActual {
+                PanelResultadoFichada(resultado: resultadoActual)
+            } else {
+                BrandLockup(title: "Fichar asistencia")
+            }
+            if lab.state.locationState == "denegada" || lab.state.bluetoothState == "sin permiso" ||
+                (check.phase == "bloqueada" && (permisoCamara == .denied || permisoCamara == .restricted)) {
                 Button("Abrir ajustes") { openAppSettings() }
                     .font(MunicipalType.medium(16))
             }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: accepted ? "checkmark" : again ? "exclamationmark.triangle" : "qrcode.viewfinder")
-                        .font(.system(size: 21, weight: .semibold))
-                        .foregroundStyle(accepted ? MunicipalColors.teal : MunicipalColors.blue)
-                        .frame(width: 24)
-                        .accessibilityHidden(true)
-                    Text(accepted || again ? check.message : "Acercá el teléfono al kiosco y apuntá al QR.")
-                        .font(MunicipalType.medium(17))
-                        .foregroundStyle(MunicipalColors.navy)
-                }
-                if accepted {
-                    if let qr = check.qrText {
-                        Text(qr)
-                            .font(.system(.footnote, design: .monospaced))
-                            .foregroundStyle(MunicipalColors.ink)
+            if resultadoActual == nil || accepted {
+                VStack(alignment: .leading, spacing: 8) {
+                    if accepted {
+                        if let qr = check.qrText {
+                            Text(qr)
+                                .font(.system(.footnote, design: .monospaced))
+                                .foregroundStyle(MunicipalColors.ink)
+                        }
+                        Text("BLE \(formatBle(check.bleIdentifier)) · ventana \(check.step.map(String.init) ?? "—")")
+                            .font(MunicipalType.roman(15))
+                            .foregroundStyle(MunicipalColors.navy)
+                    } else {
+                        Text("Acercá el teléfono al kiosco y apuntá al QR.")
+                            .font(MunicipalType.medium(17))
+                            .foregroundStyle(MunicipalColors.navy)
                     }
-                    Text("BLE \(formatBle(check.bleIdentifier)) · ventana \(check.step.map(String.init) ?? "—")")
-                        .font(MunicipalType.roman(15))
-                        .foregroundStyle(MunicipalColors.navy)
                 }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .municipalGlass()
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .municipalGlass()
             if captureBusy {
                 Text("La captura de laboratorio está en curso.")
                     .font(MunicipalType.roman(15))
                     .foregroundStyle(MunicipalColors.ink)
             }
         } action: {
-            MunicipalAction(title: again ? "Intentar de nuevo" : "Fichar", enabled: !captureBusy) {
+            MunicipalAction(title: reintento ? "Intentar de nuevo" : "Fichar",
+                            enabled: !captureBusy && check.phase != "preparando") {
                 lab.startCheckIn()
             }
         }

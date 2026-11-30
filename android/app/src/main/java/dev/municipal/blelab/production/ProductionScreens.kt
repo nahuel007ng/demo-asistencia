@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +49,9 @@ import dev.municipal.blelab.core.ProductionCapture
 import dev.municipal.blelab.core.ProductionEvidence
 import dev.municipal.blelab.ui.QrCamera
 import dev.municipal.blelab.ui.QrImage
+import dev.municipal.blelab.ui.AccionAjustesDeLaApp
+import dev.municipal.blelab.ui.PanelResultadoFichada
+import dev.municipal.blelab.ui.ResultadoFichada
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -84,11 +88,13 @@ fun ProductionAttendanceScreen(service: ProductionCheckIns, modifier: Modifier =
     val scope = rememberCoroutineScope()
     var capture by remember(service) { mutableStateOf<ProductionCapture?>(null) }
     var started by remember(service) { mutableStateOf(0L) }
-    var action by remember(service) { mutableStateOf("entrada") }
+    var action by rememberSaveable(service) { mutableStateOf("entrada") }
     var message by remember(service) { mutableStateOf("") }
-    var failed by remember(service) { mutableStateOf(0) }
+    var failed by rememberSaveable(service) { mutableStateOf(0) }
     var saving by remember(service) { mutableStateOf(false) }
     var records by remember(service) { mutableStateOf<List<PendingCheckIn>>(emptyList()) }
+    var identificadorIntento by rememberSaveable(service) { mutableStateOf<String?>(null) }
+    var falloDelIntento by rememberSaveable(service) { mutableStateOf<String?>(null) }
     val permissions = remember { LabPermissions.forCheckIn(Build.VERSION.SDK_INT) }
 
     fun begin() {
@@ -97,12 +103,16 @@ fun ProductionAttendanceScreen(service: ProductionCheckIns, modifier: Modifier =
         message = "Leyendo QR y Bluetooth"
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (missing(context, permissions).isEmpty()) begin() else message = "Habilitá los permisos para fichar."
+        if (missing(context, permissions).isEmpty()) begin() else falloDelIntento = "Habilitá los permisos de la app desde los ajustes."
+    }
+    fun aplicarRegistros(recibos: List<PendingCheckIn>) {
+        val previo = records.firstOrNull { it.id == identificadorIntento }
+        records = if (previo != null && recibos.none { it.id == previo.id }) listOf(previo) + recibos else recibos
     }
     fun sync() {
         scope.launch {
             try {
-                records = service.synchronize()
+                aplicarRegistros(service.synchronize())
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -121,12 +131,14 @@ fun ProductionAttendanceScreen(service: ProductionCheckIns, modifier: Modifier =
             try {
                 val stored = service.enqueue(kind, pair, capturedAt)
                 records = listOf(stored) + records.filterNot { it.id == stored.id }
+                identificadorIntento = stored.id
                 message = ""
                 sync()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                message = "No se pudo guardar la fichada. Verificá la instalación e intentá de nuevo."
+                message = ""
+                falloDelIntento = "No se pudo guardar la fichada. Verificá la instalación e intentá de nuevo."
             } finally {
                 saving = false
             }
@@ -141,7 +153,7 @@ fun ProductionAttendanceScreen(service: ProductionCheckIns, modifier: Modifier =
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
                 try {
-                    records = service.synchronize()
+                    aplicarRegistros(service.synchronize())
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -165,7 +177,8 @@ fun ProductionAttendanceScreen(service: ProductionCheckIns, modifier: Modifier =
             }, onFailed = { _, _ ->
                 if (capture === attempt) {
                     capture = null
-                    message = "No se pudo iniciar Bluetooth. Revisá los ajustes e intentá de nuevo."
+                    message = ""
+                    falloDelIntento = "No se pudo iniciar Bluetooth. Revisá los ajustes e intentá de nuevo."
                 }
             })
             onDispose { scanner.stop() }
@@ -175,13 +188,21 @@ fun ProductionAttendanceScreen(service: ProductionCheckIns, modifier: Modifier =
             if (capture === attempt) {
                 capture = null
                 failed++
-                message = if (failed == 1) "No se pudo marcar. Intentá de nuevo."
-                else "Si sigue fallando, pedile al encargado una fichada asistida. Podés reintentar."
+                message = ""
+                falloDelIntento = if (failed == 1) "No se detectó un par válido de QR y Bluetooth. Intentá de nuevo."
+                else "No se detectó un par válido. Pedile al encargado una fichada asistida o volvé a intentar."
             }
         }
     }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Fichar asistencia", style = MaterialTheme.typography.headlineSmall)
+    val desplazamiento = rememberScrollState()
+    val resultado = ResultadoFichada.productivo(action, identificadorIntento, records, falloDelIntento)
+    LaunchedEffect(resultado) {
+        if (resultado != null) desplazamiento.scrollTo(0)
+    }
+    Column(modifier.verticalScroll(desplazamiento).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (resultado != null) PanelResultadoFichada(resultado)
+        else Text("Fichar asistencia", style = MaterialTheme.typography.headlineSmall)
+        if (falloDelIntento != null && missing(context, permissions).isNotEmpty()) AccionAjustesDeLaApp()
         if (message.isNotEmpty()) Text(message)
         if (attempt != null) {
             QrCamera(onText = { text ->
@@ -192,16 +213,19 @@ fun ProductionAttendanceScreen(service: ProductionCheckIns, modifier: Modifier =
                 for ((value, title) in listOf("entrada" to "Entrada", "salida" to "Salida")) {
                     Button(enabled = !saving, onClick = {
                         action = value
+                        identificadorIntento = null
+                        falloDelIntento = null
+                        message = ""
                         val needed = missing(context, permissions)
                         if (needed.isEmpty()) begin() else {
-                            // Android asks for both location permissions together where required by the BLE scanner.
                             permission.launch(permissions.toTypedArray())
                         }
                     }) { Text(title) }
                 }
             }
         }
-        records.take(12).forEach { Text("${it.action.replaceFirstChar(Char::uppercaseChar)} · ${it.state.message}") }
+        records.asSequence().filterNot { it.id == identificadorIntento }.take(12)
+            .forEach { Text("${it.action.replaceFirstChar(Char::uppercaseChar)} · ${it.state.message}") }
     }
 }
 

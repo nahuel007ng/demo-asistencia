@@ -3,6 +3,32 @@ import CryptoKit
 @testable import MunicipalBleLab
 
 final class LabCoreTests: XCTestCase {
+    func testResultadoDeLaFichadaDePrueba() {
+        XCTAssertEqual(ResultadoFichada.laboratorio(fase: "accepted", motivo: "")?.titulo, "Fichada de prueba correcta")
+        XCTAssertEqual(ResultadoFichada.laboratorio(fase: "retry", motivo: "")?.titulo, "No se pudo fichar")
+        XCTAssertTrue(ResultadoFichada.laboratorio(fase: "assisted", motivo: "")?.detalle?.contains("fichada asistida") == true)
+        XCTAssertEqual(ResultadoFichada.laboratorio(fase: "bloqueada", motivo: "Habilitá la cámara.")?.detalle, "Habilitá la cámara.")
+        XCTAssertNil(ResultadoFichada.laboratorio(fase: "listening", motivo: ""))
+    }
+
+    func testResultadoProductivoCorrespondeAlIntentoActual() {
+        let anterior = PendingCheckIn(id: "anterior", action: "entrada", jws: nil, state: .accepted, serverID: "marcacion")
+        var actual = PendingCheckIn(id: "actual", action: "salida", jws: nil)
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "entrada", identificador: "anterior", registros: [anterior])?.titulo, "Entrada registrada")
+        XCTAssertNil(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [anterior]))
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [anterior, actual])?.titulo, "Pendiente de sincronización")
+        actual.state = .accepted
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "Pendiente de sincronización")
+        actual.serverID = "marcacion"
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "Salida registrada")
+        actual.state = .observed
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "Salida registrada con observación")
+        actual.state = .review
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "Fichada en revisión")
+        actual.state = .rejected
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "No se pudo registrar la salida")
+    }
+
     func testProductionJournalCanReopenTheExactSignedEvent() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

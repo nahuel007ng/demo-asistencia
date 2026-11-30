@@ -1,5 +1,6 @@
 import CoreText
 import SwiftUI
+import UIKit
 
 enum MunicipalColors {
     static let background = Color.white
@@ -11,6 +12,65 @@ enum MunicipalColors {
     static let sky = Color(red: 69 / 255, green: 181 / 255, blue: 219 / 255)
     static let action = Color(red: 240 / 255, green: 144 / 255, blue: 27 / 255)
     static let teal = Color(red: 0, green: 81 / 255, blue: 81 / 255)
+    static let error = Color(red: 220 / 255, green: 38 / 255, blue: 38 / 255)
+}
+
+struct PanelResultadoFichada: View {
+    let resultado: ResultadoFichada
+
+    private var fondo: Color {
+        switch resultado.tono {
+        case .confirmacion: return MunicipalColors.teal
+        case .error: return MunicipalColors.error
+        case .observacion: return MunicipalColors.action.opacity(0.18)
+        case .aviso: return MunicipalColors.sky.opacity(0.16)
+        }
+    }
+
+    private var tinta: Color {
+        resultado.tono == .confirmacion || resultado.tono == .error ? .white : MunicipalColors.navy
+    }
+
+    private var icono: String {
+        switch resultado.tono {
+        case .confirmacion: return "checkmark"
+        case .error, .observacion: return "exclamationmark.triangle"
+        case .aviso: return "clock"
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: icono)
+                .font(.system(size: 28, weight: .semibold))
+                .frame(width: 52, height: 52)
+                .background(tinta.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+            Text(resultado.titulo).font(MunicipalType.bold(32, relativeTo: .title))
+            if let detalle = resultado.detalle {
+                Text(detalle).font(MunicipalType.roman(17))
+            }
+        }
+        .foregroundStyle(tinta)
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            let forma = RoundedRectangle(cornerRadius: 24, style: .continuous)
+            forma.fill(.white).overlay { forma.fill(fondo) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension View {
+    func anunciarResultadoFichada(_ resultado: ResultadoFichada?) -> some View {
+        onChange(of: resultado) { nuevoResultado in
+            guard UIAccessibility.isVoiceOverRunning, let nuevoResultado else { return }
+            let anuncio = [nuevoResultado.titulo, nuevoResultado.detalle].compactMap { $0 }.joined(separator: ". ")
+            UIAccessibility.post(notification: .announcement, argument: anuncio)
+        }
+    }
 }
 
 enum MunicipalType {

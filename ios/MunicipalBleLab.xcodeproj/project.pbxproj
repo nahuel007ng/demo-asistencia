@@ -26,6 +26,7 @@
 		F10000000000000000000012 /* QrScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000012 /* QrScanner.swift */; };
 		F10000000000000000000013 /* CheckInScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000013 /* CheckInScreen.swift */; };
 		F10000000000000000000033 /* ProductionAttendanceScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000033 /* ProductionAttendanceScreen.swift */; };
+		F10000000000000000000034 /* ResultadoFichada.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000034 /* ResultadoFichada.swift */; };
 		F10000000000000000000014 /* MunicipalChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000014 /* MunicipalChrome.swift */; };
 		F10000000000000000000021 /* helvetica_neue_roman.otf in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000021 /* helvetica_neue_roman.otf */; };
 		F10000000000000000000022 /* helvetica_neue_medium.otf in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000022 /* helvetica_neue_medium.otf */; };
@@ -68,6 +69,7 @@
 		FF0000000000000000000012 /* QrScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrScanner.swift; sourceTree = "<group>"; };
 		FF0000000000000000000013 /* CheckInScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInScreen.swift; sourceTree = "<group>"; };
 		FF0000000000000000000033 /* ProductionAttendanceScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionAttendanceScreen.swift; sourceTree = "<group>"; };
+		FF0000000000000000000034 /* ResultadoFichada.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultadoFichada.swift; sourceTree = "<group>"; };
 		FF0000000000000000000014 /* MunicipalChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MunicipalChrome.swift; sourceTree = "<group>"; };
 		FF0000000000000000000021 /* helvetica_neue_roman.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "helvetica_neue_roman.otf"; sourceTree = "<group>"; };
 		FF0000000000000000000022 /* helvetica_neue_medium.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "helvetica_neue_medium.otf"; sourceTree = "<group>"; };
@@ -172,6 +174,7 @@
 				FF0000000000000000000012 /* QrScanner.swift */,
 				FF0000000000000000000013 /* CheckInScreen.swift */,
 				FF0000000000000000000033 /* ProductionAttendanceScreen.swift */,
+				FF0000000000000000000034 /* ResultadoFichada.swift */,
 				FF0000000000000000000014 /* MunicipalChrome.swift */,
 			);
 			path = UI;
@@ -328,6 +331,7 @@
 				F10000000000000000000012 /* QrScanner.swift in Sources */,
 				F10000000000000000000013 /* CheckInScreen.swift in Sources */,
 				F10000000000000000000033 /* ProductionAttendanceScreen.swift in Sources */,
+				F10000000000000000000034 /* ResultadoFichada.swift in Sources */,
 				F10000000000000000000014 /* MunicipalChrome.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -12,29 +12,41 @@ public struct ProductionAttendanceScreen: View {
     }
 
     public var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Fichar asistencia").font(MunicipalType.bold(24)).accessibilityAddTraits(.isHeader)
-                if !model.message.isEmpty { Text(model.message) }
-                if model.listening {
-                    QrScanner(onText: model.qr).frame(height: 300)
-                } else {
-                    HStack(spacing: 12) {
-                        Button("Entrada") { model.start("entrada") }
-                        Button("Salida") { model.start("salida") }
+        ScrollViewReader { lector in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let resultado = model.resultado {
+                        PanelResultadoFichada(resultado: resultado)
+                    } else {
+                        Text("Fichar asistencia").font(MunicipalType.bold(24)).accessibilityAddTraits(.isHeader)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(model.busy)
+                    if model.requiereAjustes { Button("Abrir ajustes de la app") { openAppSettings() } }
+                    if !model.message.isEmpty { Text(model.message) }
+                    if model.listening {
+                        QrScanner(onText: model.qr).frame(height: 300)
+                    } else {
+                        HStack(spacing: 12) {
+                            Button("Entrada") { model.start("entrada") }
+                            Button("Salida") { model.start("salida") }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(model.busy)
+                    }
+                    ForEach(model.records.filter { $0.id != model.identificadorIntento }.prefix(12)) { record in
+                        Text("\(record.action.capitalized) · \(record.state.message)")
+                    }
                 }
-                ForEach(model.records.prefix(12)) { record in
-                    Text("\(record.action.capitalized) · \(record.state.message)")
-                }
+                .padding(20)
+                .frame(maxWidth: 680, alignment: .leading)
+                .id("inicio-de-fichada")
             }
-            .padding(20)
-            .frame(maxWidth: 680, alignment: .leading)
+            .onChange(of: model.resultado) { resultado in
+                if resultado != nil { lector.scrollTo("inicio-de-fichada", anchor: .top) }
+            }
         }
         .background { MunicipalBackdrop().ignoresSafeArea() }
         .tint(MunicipalColors.blue)
+        .anunciarResultadoFichada(model.resultado)
         .task(id: scene == .active) {
             guard scene == .active else { return }
             await model.synchronizeWhileVisible()
@@ -50,6 +62,9 @@ private final class ProductionAttendanceModel: ObservableObject {
     @Published private(set) var listening = false
     @Published private(set) var busy = false
     @Published private(set) var records: [PendingCheckIn] = []
+    @Published private(set) var identificadorIntento: String?
+    @Published private var falloDelIntento: String?
+    @Published private(set) var requiereAjustes = false
     private let service: ProductionCheckIns
     private var attempt: ProductionCapture?
     private var startMillis = 0
@@ -57,16 +72,17 @@ private final class ProductionAttendanceModel: ObservableObject {
     private var failures = 0
     private var timeout: Task<Void, Never>?
 
+    var resultado: ResultadoFichada? {
+        ResultadoFichada.productivo(accion: action, identificador: identificadorIntento, registros: records, fallo: falloDelIntento)
+    }
+
     private lazy var scanner: CustomScanner = {
         let scanner = CustomScanner(serviceUUID: ProductionEvidence.serviceUUID)
         scanner.onPacket = { [weak self] data, _ in self?.ble(data) }
         scanner.onState = { [weak self] state in
             guard let self, self.listening else { return }
             if state == .poweredOn { self.scanner.start() }
-            if state == .poweredOff || state == .unauthorized || state == .unsupported {
-                self.cancelAttempt()
-                self.message = "Habilitá Bluetooth para fichar."
-            }
+            _ = self.informarFalloBluetooth(state)
         }
         return scanner
     }()
@@ -77,18 +93,20 @@ private final class ProductionAttendanceModel: ObservableObject {
 
     func start(_ action: String) {
         guard !busy && !listening else { return }
+        self.action = action
+        identificadorIntento = nil
+        falloDelIntento = nil
+        requiereAjustes = false
+        message = ""
         busy = true
         Task {
             defer { busy = false }
             guard await AVCaptureDevice.requestAccess(for: .video) else {
-                message = "Habilitá la cámara en los ajustes para fichar."
+                requiereAjustes = true
+                falloDelIntento = "Habilitá la cámara en los ajustes para fichar."
                 return
             }
-            if [.poweredOff, .unauthorized, .unsupported].contains(scanner.managerState) {
-                message = "Habilitá Bluetooth para fichar."
-                return
-            }
-            self.action = action
+            guard !informarFalloBluetooth(scanner.managerState) else { return }
             startMillis = Self.monotonicMillis()
             attempt = ProductionCapture()
             listening = true
@@ -101,10 +119,28 @@ private final class ProductionAttendanceModel: ObservableObject {
                 guard listening else { return }
                 cancelAttempt()
                 failures += 1
-                message = failures == 1 ? "No se pudo marcar. Intentá de nuevo."
-                    : "Si sigue fallando, pedile al encargado una fichada asistida. Podés reintentar."
+                falloDelIntento = failures == 1 ? "No se detectó un par válido de QR y Bluetooth. Intentá de nuevo."
+                    : "No se detectó un par válido. Pedile al encargado una fichada asistida o volvé a intentar."
             }
         }
+    }
+
+    private func informarFalloBluetooth(_ estado: CBManagerState) -> Bool {
+        let motivo: String
+        switch estado {
+        case .poweredOff:
+            motivo = "Encendé Bluetooth para fichar."
+        case .unauthorized:
+            requiereAjustes = true
+            motivo = "Habilitá el permiso de Bluetooth en los ajustes para fichar."
+        case .unsupported:
+            motivo = "Este equipo no admite Bluetooth de baja energía."
+        default:
+            return false
+        }
+        cancelAttempt()
+        falloDelIntento = motivo
+        return true
     }
 
     func cancelAttempt() {
@@ -136,9 +172,11 @@ private final class ProductionAttendanceModel: ObservableObject {
             do {
                 let saved = try await service.enqueue(action: kind, evidence: pair, capturedAt: capturedAt)
                 if !records.contains(where: { $0.id == saved.id }) { records.insert(saved, at: 0) }
+                identificadorIntento = saved.id
                 message = ""
             } catch {
-                message = "No se pudo guardar la fichada. Verificá la instalación e intentá de nuevo."
+                message = ""
+                falloDelIntento = "No se pudo guardar la fichada. Verificá la instalación e intentá de nuevo."
                 return
             }
             await synchronize()
@@ -154,7 +192,13 @@ private final class ProductionAttendanceModel: ObservableObject {
 
     private func synchronize() async {
         do {
-            records = try await service.synchronize()
+            let recibos = try await service.synchronize()
+            let previo = records.first { $0.id == identificadorIntento }
+            if let previo, !recibos.contains(where: { $0.id == previo.id }) {
+                records = [previo] + recibos
+            } else {
+                records = recibos
+            }
         } catch {
             if !Task.isCancelled { message = "No se pudo abrir o sincronizar el registro. Intentá de nuevo." }
         }

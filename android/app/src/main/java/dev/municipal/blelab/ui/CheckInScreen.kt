@@ -130,17 +130,19 @@ private fun ResultPane(
     val check = state.checkIn
     val phase = check.phase
     val captureBusy = state.capturePhase == "running" || state.capturePhase == "gap"
-    val again = phase == "retry" || phase == "assisted"
     val accepted = phase == "accepted"
+    val resultado = ResultadoFichada.laboratorio(phase, check.message)
+    val reintento = resultado?.tono == TonoResultado.ERROR
     MunicipalPage(modifier, action = {
         MunicipalAction(
-            text = if (again) "Intentar de nuevo" else "Fichar",
-            enabled = !captureBusy,
+            text = if (reintento) "Intentar de nuevo" else "Fichar",
+            enabled = !captureBusy && phase != "preparando",
             onClick = { viewModel.startCheckIn(onRequestPermissions) },
             modifier = Modifier.fillMaxWidth(),
         )
     }) {
-        BrandLockup("Fichar asistencia")
+        if (resultado != null) PanelResultadoFichada(resultado) else BrandLockup("Fichar asistencia")
+        if (check.requiereAjustes) AccionAjustesDeLaApp()
         if (!state.capabilities.locationServiceEnabled) {
             Column {
                 Text(
@@ -151,35 +153,25 @@ private fun ResultPane(
                 TextButton(onClick = onOpenLocationSettings) { Text("Abrir ajustes de ubicación") }
             }
         }
-        MunicipalGlass(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                    val icon = when {
-                        accepted -> R.drawable.ic_check_mark
-                        again -> R.drawable.ic_alert
-                        else -> R.drawable.ic_qr_mark
+        if (resultado == null || accepted) {
+            MunicipalGlass(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!accepted) {
+                        Text(
+                            "Acercá el teléfono al kiosco y apuntá al QR.",
+                            color = MunicipalColors.navy,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    } else {
+                        check.qrText?.let {
+                            Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MunicipalColors.ink)
+                        }
+                        Text(
+                            "BLE ${formatCode(check.bleIdentifier)} · ventana ${check.step ?: "—"}",
+                            color = MunicipalColors.navy,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
-                    Icon(
-                        painter = painterResource(icon),
-                        contentDescription = null,
-                        tint = if (accepted) MunicipalColors.teal else MunicipalColors.blue,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Text(
-                        if (accepted || again) check.message else "Acercá el teléfono al kiosco y apuntá al QR.",
-                        color = MunicipalColors.navy,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-                if (accepted) {
-                    check.qrText?.let {
-                        Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MunicipalColors.ink)
-                    }
-                    Text(
-                        "BLE ${formatCode(check.bleIdentifier)} · ventana ${check.step ?: "—"}",
-                        color = MunicipalColors.navy,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
                 }
             }
         }
