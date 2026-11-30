@@ -1,5 +1,6 @@
 package dev.municipal.blelab.production
 
+import android.app.Activity
 import android.bluetooth.le.AdvertiseData
 import android.content.Context
 import android.content.pm.PackageManager
@@ -13,11 +14,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -37,9 +36,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.municipal.blelab.ble.LabAdvertiser
 import dev.municipal.blelab.ble.LabScanner
 import dev.municipal.blelab.ble.RestartAdvertiser
@@ -47,9 +48,11 @@ import dev.municipal.blelab.core.CapturedEvidence
 import dev.municipal.blelab.core.LabPermissions
 import dev.municipal.blelab.core.ProductionCapture
 import dev.municipal.blelab.core.ProductionEvidence
-import dev.municipal.blelab.ui.QrCamera
-import dev.municipal.blelab.ui.QrImage
 import dev.municipal.blelab.ui.AccionAjustesDeLaApp
+import dev.municipal.blelab.ui.KioscoAdaptable
+import dev.municipal.blelab.ui.MunicipalAction
+import dev.municipal.blelab.ui.MunicipalColors
+import dev.municipal.blelab.ui.QrCamera
 import dev.municipal.blelab.ui.PanelResultadoFichada
 import dev.municipal.blelab.ui.ResultadoFichada
 import kotlinx.coroutines.CancellationException
@@ -229,20 +232,27 @@ fun ProductionAttendanceScreen(service: ProductionCheckIns, modifier: Modifier =
     }
 }
 
+internal class EstadoKioscoProductivo : ViewModel() {
+    var activo by mutableStateOf(false)
+}
+
 @Composable
 fun ProductionKioskScreen(kiosk: ProductionKiosk, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var enabled by remember(kiosk) { mutableStateOf(false) }
+    val estado: EstadoKioscoProductivo = viewModel(key = "kiosco:${kiosk.id}")
     var qr by remember(kiosk) { mutableStateOf<String?>(null) }
+    var segundosRestantes by remember(kiosk) { mutableStateOf<Int?>(null) }
     var message by remember(kiosk) { mutableStateOf("") }
     val permissions = remember { LabPermissions.forEmitter(Build.VERSION.SDK_INT) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        enabled = missing(context, permissions).isEmpty()
-        if (!enabled) message = "Habilitá Bluetooth para iniciar el kiosco."
+        estado.activo = missing(context, permissions).isEmpty()
+        if (!estado.activo) message = "Habilitá Bluetooth para iniciar el kiosco."
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { enabled = false }
-    LaunchedEffect(kiosk, enabled) {
-        while (enabled && isActive) {
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if ((context as? Activity)?.isChangingConfigurations != true) estado.activo = false
+    }
+    LaunchedEffect(kiosk, estado.activo) {
+        while (estado.activo && isActive) {
             val now = kiosk.trustedUnixMillis()
             if (now == null || now < 15_000) {
                 message = "El kiosco necesita una hora sincronizada."
@@ -275,27 +285,41 @@ fun ProductionKioskScreen(kiosk: ProductionKiosk, modifier: Modifier = Modifier)
                     do {
                         val clock = kiosk.trustedUnixMillis() ?: break
                         if (clock / 15_000 != step) break
-                        delay(minOf((step + 1) * 15_000 - clock, 250))
+                        val milisegundosRestantes = (step + 1) * 15_000 - clock
+                        segundosRestantes = ((milisegundosRestantes + 999) / 1_000).toInt()
+                        delay(minOf(milisegundosRestantes, 250))
                     } while (isActive)
                 } else {
                     message = "No se pudo emitir el anuncio Bluetooth."
                 }
             } finally {
                 qr = null
+                segundosRestantes = null
                 emitter.stop()
             }
             delay(if (advertised.isCompleted && message.isEmpty()) 80 else 500)
         }
     }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Kiosco municipal", style = MaterialTheme.typography.headlineSmall)
-        Button(onClick = {
-            if (enabled) enabled = false
-            else if (missing(context, permissions).isEmpty()) enabled = true
-            else permission.launch(permissions.toTypedArray())
-        }) { Text(if (enabled) "Detener kiosco" else "Iniciar kiosco") }
-        if (message.isNotEmpty()) Text(message)
-        qr?.let { QrImage(it, Modifier.widthIn(max = 440.dp).fillMaxWidth().aspectRatio(1f)) }
+    KioscoAdaptable(
+        titulo = "Kiosco municipal",
+        codigoQr = qr.takeIf { estado.activo },
+        activo = estado.activo,
+        balizaActiva = estado.activo && qr != null,
+        segundosRestantes = segundosRestantes,
+        modificador = modifier,
+        informacionAdicional = {
+            if (message.isNotEmpty()) Text(message, color = MunicipalColors.error)
+        },
+    ) {
+        MunicipalAction(
+            text = if (estado.activo) "Detener kiosco" else "Iniciar kiosco",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                if (estado.activo) estado.activo = false
+                else if (missing(context, permissions).isEmpty()) estado.activo = true
+                else permission.launch(permissions.toTypedArray())
+            },
+        )
     }
 }
 

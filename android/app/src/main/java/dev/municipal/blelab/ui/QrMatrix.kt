@@ -10,12 +10,16 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 object QrMatrix {
-    fun encode(text: String, size: Int = 256): com.google.zxing.common.BitMatrix {
+    fun encode(text: String, size: Int = 256) = codificar(text, size, margen = 1)
+
+    fun codificarParaKiosco(texto: String) = codificar(texto, lado = 0, margen = 4)
+
+    private fun codificar(texto: String, lado: Int, margen: Int): com.google.zxing.common.BitMatrix {
         val hints = mapOf(
-            EncodeHintType.MARGIN to 1,
+            EncodeHintType.MARGIN to margen,
             EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
         )
-        return QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, hints)
+        return QRCodeWriter().encode(texto, BarcodeFormat.QR_CODE, lado, lado, hints)
     }
 
     fun decode(matrix: com.google.zxing.common.BitMatrix): String {
