@@ -20,6 +20,12 @@ El laboratorio abre en Kiosco, Fichar y Laboratorio en Android. En iOS abre en F
 
 Los bytes del laboratorio están en [`protocol/SPEC.md`](protocol/SPEC.md). El procedimiento de campo está en [`results/PLAN_DE_PRUEBAS.md`](results/PLAN_DE_PRUEBAS.md).
 
+## Apariencia y accesibilidad
+
+La app usa el tema oscuro institucional. Al abrirla, muestra el isologotipo blanco mientras prepara la primera pantalla. La pantalla del agente reúne las acciones de entrada y salida, el resultado del intento y las fichadas recientes.
+
+Las transiciones respetan la preferencia de reducción de movimiento del sistema. El kiosco actualiza el QR sin transición. En iOS con xtool, el sistema muestra un fondo oscuro y la primera vista SwiftUI muestra el isologotipo. La compilación con Xcode incluye el isologotipo en la pantalla nativa de arranque.
+
 ## Alcance del laboratorio
 
 - Android emite y recibe. iOS solo recibe.
