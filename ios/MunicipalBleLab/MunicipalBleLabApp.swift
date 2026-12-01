@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct MunicipalBleLabApp: App {
     @StateObject private var lab = LabController()
+    private let origenPruebas = Bundle.main.object(forInfoDictionaryKey: "AsistenciaOrigenPruebas") as? String
 
     init() {
         MunicipalAssets.registerFonts()
@@ -10,8 +11,13 @@ struct MunicipalBleLabApp: App {
 
     var body: some Scene {
         WindowGroup {
-            LabScreen(lab: lab)
-                .preferredColorScheme(.light)
+            Group {
+                if let origenPruebas, !origenPruebas.isEmpty {
+                    PantallaIntegracion(origen: origenPruebas)
+                } else {
+                    LabScreen(lab: lab)
+                }
+            }.preferredColorScheme(.light)
         }
     }
 }

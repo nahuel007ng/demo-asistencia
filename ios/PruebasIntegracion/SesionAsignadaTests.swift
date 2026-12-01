@@ -56,6 +56,17 @@ final class SesionAsignadaTests: XCTestCase {
         XCTAssertEqual(entorno.peticiones.filter { $0.ruta == "/v1/enrolamientos" }.count, 2)
     }
 
+    func testUnReciboNecesitaElEventoElEstadoHttpYLaMarcacionEsperados() {
+        let evento = UUID().uuidString.lowercased()
+        let marcacion = UUID().uuidString.lowercased()
+        let datos = ["event_id": evento, "decision": "aceptada", "checkin_id": marcacion]
+        XCTAssertEqual(interpretarRecibo(.init(422, datos), evento: evento, consulta: false).decision, "retry")
+        XCTAssertEqual(interpretarRecibo(.init(201, datos.filter { $0.key != "checkin_id" }), evento: evento, consulta: false).decision, "retry")
+        XCTAssertEqual(interpretarRecibo(.init(201, datos), evento: "otro", consulta: false).decision, "retry")
+        XCTAssertEqual(interpretarRecibo(.init(201, datos), evento: evento, consulta: false).marcacion, marcacion)
+        XCTAssertEqual(interpretarRecibo(.init(200, datos), evento: evento, consulta: true).marcacion, marcacion)
+    }
+
     private func comprobarError(_ codigo: String, sesion: SesionAsignada) async {
         do {
             _ = try await sesion.enrolar(legajo: "0001", codigo: "codigo-prueba")

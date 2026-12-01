@@ -6,9 +6,13 @@ import SwiftUI
 public struct ProductionAttendanceScreen: View {
     @StateObject private var model: ProductionAttendanceModel
     @Environment(\.scenePhase) private var scene
+    private let legajo: String?
+    private let avisoSesion: String?
 
-    public init(service: ProductionCheckIns) {
+    public init(service: ProductionCheckIns, legajo: String? = nil, avisoSesion: String? = nil) {
         _model = StateObject(wrappedValue: ProductionAttendanceModel(service: service))
+        self.legajo = legajo
+        self.avisoSesion = avisoSesion
     }
 
     public var body: some View {
@@ -20,6 +24,8 @@ public struct ProductionAttendanceScreen: View {
                     } else {
                         Text("Fichar asistencia").font(MunicipalType.bold(24)).accessibilityAddTraits(.isHeader)
                     }
+                    if let legajo { Text("Legajo \(legajo)") }
+                    if let avisoSesion { Text(avisoSesion).foregroundStyle(.red) }
                     if model.requiereAjustes { Button("Abrir ajustes de la app") { openAppSettings() } }
                     if !model.message.isEmpty { Text(model.message) }
                     if model.listening {

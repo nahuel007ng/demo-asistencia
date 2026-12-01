@@ -23,6 +23,36 @@ struct RespuestaAsistencia {
     }
 }
 
+struct ReciboAsistencia {
+    let decision: String
+    let marcacion: String?
+}
+
+func interpretarRecibo(_ respuesta: RespuestaAsistencia, evento: String, consulta: Bool) -> ReciboAsistencia {
+    let codigo = respuesta.datos["code"] as? String
+    if respuesta.estado == 401, codigo == "sesion_invalida" { return .init(decision: "sesion_invalida", marcacion: nil) }
+    if [400, 403, 409, 415].contains(respuesta.estado), codigo?.isEmpty == false {
+        return .init(decision: "rechazada", marcacion: nil)
+    }
+    let reintentar = ReciboAsistencia(decision: "retry", marcacion: nil)
+    guard respuesta.datos["event_id"] as? String == evento, let decision = respuesta.datos["decision"] as? String else {
+        return reintentar
+    }
+    let estadoEnvio: Int
+    switch decision {
+    case "aceptada", "aceptada_con_observacion": estadoEnvio = 201
+    case "en_revision": estadoEnvio = 202
+    case "rechazada": estadoEnvio = 422
+    default: return reintentar
+    }
+    let marcacion = respuesta.datos["checkin_id"] as? String
+    guard respuesta.estado == (consulta ? 200 : estadoEnvio), (estadoEnvio == 201) == (marcacion != nil) else {
+        return reintentar
+    }
+    if let marcacion, UUID(uuidString: marcacion) == nil { return reintentar }
+    return .init(decision: decision, marcacion: marcacion)
+}
+
 struct ErrorAsistencia: Error {
     let codigo: String
 

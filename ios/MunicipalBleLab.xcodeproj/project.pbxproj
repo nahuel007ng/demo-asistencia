@@ -27,6 +27,9 @@
 		F10000000000000000000013 /* CheckInScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000013 /* CheckInScreen.swift */; };
 		F10000000000000000000033 /* ProductionAttendanceScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000033 /* ProductionAttendanceScreen.swift */; };
 		F10000000000000000000034 /* ResultadoFichada.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000034 /* ResultadoFichada.swift */; };
+		F10000000000000000000035 = {isa = PBXBuildFile; fileRef = FF0000000000000000000035; };
+		F10000000000000000000036 = {isa = PBXBuildFile; fileRef = FF0000000000000000000036; };
+		F10000000000000000000037 = {isa = PBXBuildFile; fileRef = FF0000000000000000000037; };
 		F10000000000000000000014 /* MunicipalChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000014 /* MunicipalChrome.swift */; };
 		F10000000000000000000021 /* helvetica_neue_roman.otf in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000021 /* helvetica_neue_roman.otf */; };
 		F10000000000000000000022 /* helvetica_neue_medium.otf in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000022 /* helvetica_neue_medium.otf */; };
@@ -70,6 +73,9 @@
 		FF0000000000000000000013 /* CheckInScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInScreen.swift; sourceTree = "<group>"; };
 		FF0000000000000000000033 /* ProductionAttendanceScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionAttendanceScreen.swift; sourceTree = "<group>"; };
 		FF0000000000000000000034 /* ResultadoFichada.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultadoFichada.swift; sourceTree = "<group>"; };
+		FF0000000000000000000035 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SesionAsignada.swift; sourceTree = "<group>"; };
+		FF0000000000000000000036 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantallaIntegracion.swift; sourceTree = "<group>"; };
+		FF0000000000000000000037 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PruebasIntegracion/SesionAsignadaTests.swift; sourceTree = SOURCE_ROOT; };
 		FF0000000000000000000014 /* MunicipalChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MunicipalChrome.swift; sourceTree = "<group>"; };
 		FF0000000000000000000021 /* helvetica_neue_roman.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "helvetica_neue_roman.otf"; sourceTree = "<group>"; };
 		FF0000000000000000000022 /* helvetica_neue_medium.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "helvetica_neue_medium.otf"; sourceTree = "<group>"; };
@@ -145,6 +151,7 @@
 				FF0000000000000000000011 /* Simulation.swift */,
 				FF0000000000000000000031 /* ProductionEvidence.swift */,
 				FF0000000000000000000032 /* ProductionCheckIns.swift */,
+				FF0000000000000000000035,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -175,6 +182,7 @@
 				FF0000000000000000000013 /* CheckInScreen.swift */,
 				FF0000000000000000000033 /* ProductionAttendanceScreen.swift */,
 				FF0000000000000000000034 /* ResultadoFichada.swift */,
+				FF0000000000000000000036,
 				FF0000000000000000000014 /* MunicipalChrome.swift */,
 			);
 			path = UI;
@@ -194,6 +202,7 @@
 			isa = PBXGroup;
 			children = (
 				FF0000000000000000000010 /* LabCoreTests.swift */,
+				FF0000000000000000000037,
 			);
 			path = MunicipalBleLabTests;
 			sourceTree = "<group>";
@@ -328,10 +337,12 @@
 				F10000000000000000000011 /* Simulation.swift in Sources */,
 				F10000000000000000000031 /* ProductionEvidence.swift in Sources */,
 				F10000000000000000000032 /* ProductionCheckIns.swift in Sources */,
+				F10000000000000000000035,
 				F10000000000000000000012 /* QrScanner.swift in Sources */,
 				F10000000000000000000013 /* CheckInScreen.swift in Sources */,
 				F10000000000000000000033 /* ProductionAttendanceScreen.swift in Sources */,
 				F10000000000000000000034 /* ResultadoFichada.swift in Sources */,
+				F10000000000000000000036,
 				F10000000000000000000014 /* MunicipalChrome.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -341,6 +352,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F10000000000000000000010 /* LabCoreTests.swift in Sources */,
+				F10000000000000000000037,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
