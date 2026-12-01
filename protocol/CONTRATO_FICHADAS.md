@@ -67,6 +67,12 @@ El contrato de fichadas parte de una sesión vigente y una clave de instalación
 - **Sesión municipal.** Definir cómo obtiene y renueva la app el token del agente.
 - **Enrolamiento.** Definir cómo registra la app la clave pública de la instalación y cómo la API asigna el `kid` y vincula la clave al agente.
 
+#### Ambiente de pruebas del 1 de diciembre de 2026
+
+La guía del responsable de backend, revisión `1.0.0-draft.19`, define el alta por legajo y código. El cliente firma el nonce en DER. La API devuelve `device_id`. El cliente usa ese valor en minúscula como `kid` y conserva la clave del alta. La renovación usa una firma DER sobre el token y la hora. Si se pierde la respuesta después de enviar la renovación, la app conserva la cola y solicita recuperar la sesión. La guía indica que el servidor invalida la sesión si el cliente reutiliza el token anterior.
+
+Para el responsable de backend. Confirmar los dos bordes de vigencia en la guía. Este contrato cambia a modo diferido en el límite de 15 segundos y calcula el desfase contra la última ventana del par. La guía usa «hasta 15 s» y menciona la ventana del QR para el desfase. La app toma el modo y la decisión del recibo de la API.
+
 ## Evidencia del kiosco
 
 El kiosco Android cambia el QR y reinicia el anuncio BLE en cada ventana. Cada ventana dura 15 segundos y usa `T = floor(unix_utc_seconds / 15)`. El kiosco y la API comparten un secreto aleatorio de 32 bytes por kiosco y versión de clave. La app del agente compara huellas públicas. La API autentica la evidencia con el secreto.

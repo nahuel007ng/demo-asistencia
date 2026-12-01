@@ -8,12 +8,15 @@ El arranque predeterminado abre el laboratorio. La demo medida clasifica el BLE 
 
 ## Integrar la fichada productiva
 
-- **API.** Entregar el [contrato de fichadas](protocol/CONTRATO_FICHADAS.md) al responsable de backend para que implemente y pruebe la integración municipal.
-- **Android.** En la distribución municipal, configurar la clase `Application` del manifiesto con una subclase de `BleLabApp` que active `productionMode` y entregue exactamente un rol. El agente usa `ProductionCheckIns`, con origen HTTPS, audiencia y acceso a la sesión de su cuenta. El kiosco usa `ProductionKiosk`, con hora sincronizada y un proveedor de claves por ventana.
-- **iOS.** El flujo autenticado de la app municipal presenta `ProductionAttendanceScreen(service:)` con una instancia de `ProductionCheckIns`. El proveedor de sesión renueva el token para la misma cuenta cuando el servicio lo solicita.
-- **Enrolamiento.** Obtener la clave pública mediante `enrollmentPublicKey`. Registrar la clave con el formato de plataforma que define el contrato. La cola sincroniza al abrir la pantalla de fichada y mientras esté activa.
+La variante **Asistencia · Pruebas** usa la API del ambiente de pruebas. El [contrato de fichadas](protocol/CONTRATO_FICHADAS.md) describe el intercambio con la API. Configurá el origen HTTPS con el valor de la guía del responsable de backend. Usá el origen sin el sufijo `/v1`.
 
-En Android la app abre en Kiosco, Fichar y Laboratorio. En iOS abre en Fichar y Laboratorio. Laboratorio conserva la medición y la exportación.
+1. En la tablet Android, instalá la variante de integración. Elegí **Kiosco** al abrirla. Ingresá el identificador del kiosco, el identificador de la clave, la ventana inicial y el secreto hexadecimal de la entrega privada. Guardá la clave y tocá **Iniciar kiosco**. Cuando el reloj esté sincronizado y la baliza esté activa, aparece el QR.
+2. En el teléfono Android, instalá el mismo APK y elegí **Agente**. En iOS, abrí la variante de integración. Ingresá el legajo y su código. Después del alta, tocá **Entrada** o **Salida** y apuntá al QR del kiosco. Si probás ambos movimientos con el mismo agente, esperá a que cambie la ventana del QR.
+3. Si la app muestra **Pendiente de sincronización**, recuperá la conexión y volvé a la pantalla de fichada. Si el alta queda sin confirmar o la sesión requiere recuperación, pedile al responsable que revise el estado de la instalación. Conservá los datos de la app si hay fichadas pendientes.
+
+Para rotar la clave del kiosco, detené la emisión y tocá **Cargar otra clave**. Ingresá la próxima clave antes del cambio de ventana. La app elige la clave según la ventana de cada huella. Tras iniciar, el kiosco comprueba la hora cada minuto. La última muestra válida sirve durante cinco minutos.
+
+El laboratorio abre en Kiosco, Fichar y Laboratorio en Android. En iOS abre en Fichar y Laboratorio. La pestaña **Laboratorio** conserva la medición y la exportación.
 
 Los bytes del laboratorio están en [`protocol/SPEC.md`](protocol/SPEC.md). El procedimiento de campo está en [`results/PLAN_DE_PRUEBAS.md`](results/PLAN_DE_PRUEBAS.md).
 
@@ -37,7 +40,7 @@ results/     Informe, estado del proyecto, plan de pruebas y plantillas
 assets/      Especificación del sistema y sesiones exportadas de la demo
 ```
 
-Identificador de aplicación, en las dos plataformas: `dev.municipal.blelab`. Versión `0.1.0`.
+El laboratorio usa el identificador `dev.municipal.blelab`. La integración usa `dev.municipal.blelab.pruebas`. Ambas variantes usan la versión `0.1.0`.
 
 `results/exports/` no se versiona. Las sesiones de esta demo están en `assets/` y en `assets/analizados/`.
 
@@ -67,10 +70,16 @@ Hace falta Android Studio reciente, el SDK 36 y un JDK 17 o 21. En esta máquina
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 Set-Location android
-.\gradlew.bat :core:test :app:assembleDebug
+.\gradlew.bat :core:test :app:assembleLaboratorioDebug
 ```
 
-El APK de depuración queda en `android/app/build/outputs/apk/debug/`. `android/local.properties` apunta al SDK local y no se versiona. Instalar con Android Studio o `adb install -r` ese APK. Hace falta un equipo con radio BLE. `minSdk 24` no implica que el chip pueda anunciar: la pantalla muestra las capacidades y deshabilita lo que el sistema niega.
+Para compilar la variante de integración, usá el origen de la guía en `$origen` y ejecutá el siguiente comando.
+
+```powershell
+.\gradlew.bat :core:test :app:testIntegracionDebugUnitTest :app:assembleIntegracionDebug "-PorigenAsistenciaPruebas=$origen"
+```
+
+Los APK quedan en `android/app/build/outputs/apk/laboratorio/debug/` y `android/app/build/outputs/apk/integracion/debug/`. Instalá el APK con Android Studio o `adb install -r`. Para la prueba de fichada, usá equipos con radio BLE y una tablet que pueda anunciar datos de servicio.
 
 ## Compilar iOS
 
@@ -84,7 +93,14 @@ xcodebuild test -project ios/MunicipalBleLab.xcodeproj -scheme MunicipalBleLab -
 
 En esta PC no hay Mac. La instalación en el iPhone 11 se hizo con el paquete SwiftPM (`ios/Package.swift`, `ios/xtool.yml`) y [xtool](https://github.com/xtool-org/xtool) 1.23.0 dentro de Ubuntu 24.04 en WSL2, con el SDK extraído de Xcode 27.1. La firma usó una clave de API de App Store Connect. El `.ipa` se instaló por USB. El bundle que queda en el teléfono lleva un prefijo que xtool agrega al identificador original. El nombre visible es BLE Lab.
 
-Ese scheme de Xcode no se corrió en un Mac durante esta entrega. Los tests XCTest tampoco.
+Para compilar la variante de integración con xtool, ejecutá estos comandos desde `ios/` en WSL. Usá el origen de la guía en `$origen`.
+
+```bash
+ASISTENCIA_PRUEBAS_LOGICA=1 swift test --manifest-cache none --scratch-path .build/pruebas-integracion
+python3 compilar_pruebas.py "$origen" ../artefactos/asistencia-integracion-ios.ipa
+```
+
+Si el equipo de firma está configurado para ese identificador, agregá `--firmar` al segundo comando para instalar el IPA. En Xcode, pasá `ASISTENCIA_ORIGEN_PRUEBAS` y configurá `PRODUCT_BUNDLE_IDENTIFIER=dev.municipal.blelab.pruebas` en la compilación de pruebas.
 
 ## Permisos
 

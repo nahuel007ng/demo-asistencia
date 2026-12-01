@@ -2,7 +2,7 @@
 
 ## Implementación del contrato de fichada
 
-El perfil productivo y el flujo de fichada están integrados como componentes del kiosco y los receptores, junto con el módulo Go para la API municipal. El alta de instalaciones, la provisión del kiosco y las credenciales de preproducción corresponden a las integraciones municipales. Los pasos de integración están en el [README](../README.md). Quedan por verificar el anuncio productivo en dispositivos físicos y el recorrido con identidades reales en preproducción.
+El perfil productivo y el flujo de fichada están integrados como componentes del kiosco y los receptores, junto con el módulo Go para la API municipal. Las variantes móviles de integración usan el flujo de alta y sesión del ambiente de pruebas. Los pasos de compilación y uso están en el [README](../README.md). Queda por verificar el recorrido con un kiosco y receptores físicos contra ese ambiente.
 
 Pasaron las pruebas y Lint de Android y la compilación de depuración en ambas plataformas. La compilación iOS se hizo con SwiftPM y xtool. En Go pasaron las pruebas del contrato. PostgreSQL 16 local, con datos sintéticos, confirmó el reenvío idempotente, la restricción de ventana bajo concurrencia y el límite de intentos.
 
