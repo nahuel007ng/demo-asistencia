@@ -12,7 +12,7 @@ La variante **Asistencia · Pruebas** usa la API del ambiente de pruebas. El [co
 
 1. En la tablet Android, instalá la variante de integración. Elegí **Kiosco** al abrirla. Ingresá el identificador del kiosco, el identificador de la clave, la ventana inicial y el secreto hexadecimal de la entrega privada. Guardá la clave y tocá **Iniciar kiosco**. Cuando el reloj esté sincronizado y la baliza esté activa, aparece el QR.
 2. En el teléfono Android, instalá el mismo APK y elegí **Agente**. En iOS, abrí la variante de integración. Ingresá el legajo y su código. Después del alta, tocá **Entrada** o **Salida** y apuntá al QR del kiosco. Si probás ambos movimientos con el mismo agente, esperá a que cambie la ventana del QR.
-3. Si la app muestra **Pendiente de sincronización**, recuperá la conexión y volvé a la pantalla de fichada. Si el alta queda sin confirmar o la sesión requiere recuperación, pedile al responsable que revise el estado de la instalación. Conservá los datos de la app si hay fichadas pendientes.
+3. Si la app muestra **Pendiente de sincronización**, recuperá la conexión y volvé a la pantalla de fichada. Si el alta queda sin confirmar, pedile al responsable que revise el intento con el legajo y la hora. Si confirma que podés volver a enrolar el teléfono, tocá **Preparar reintento**. Si la sesión requiere recuperación, pedile al responsable que revise la instalación. Conservá los datos de la app si hay fichadas pendientes.
 
 Para rotar la clave del kiosco, detené la emisión y tocá **Cargar otra clave**. Ingresá la próxima clave antes del cambio de ventana. La app elige la clave según la ventana de cada huella. Tras iniciar, el kiosco comprueba la hora cada minuto. La última muestra válida sirve durante cinco minutos.
 
