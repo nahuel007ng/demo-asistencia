@@ -1,0 +1,112 @@
+import Foundation
+import XCTest
+@testable import MunicipalBleLab
+
+final class SesionAsignadaTests: XCTestCase {
+    func testFirmaElNonceDecodificadoYConservaLaClave() async throws {
+        let entorno = EntornoSesion()
+        let sesion = entorno.crearSesion()
+        let identidad = try await sesion.enrolar(legajo: "0001", codigo: "codigo-prueba")
+        XCTAssertEqual(identidad.identificadorDispositivo, entorno.dispositivo.lowercased())
+        XCTAssertEqual(identidad.identificadorClaveLocal, "clave-local")
+        XCTAssertEqual(entorno.datosFirmados, [Data(0..<32)])
+        XCTAssertEqual(entorno.peticiones.map(\.ruta), ["/v1/meta", "/v1/enrolamientos/desafios", "/v1/enrolamientos"])
+        XCTAssertEqual(entorno.peticiones.last?.cabeceras["X-Device-Signature"], "AQI")
+        let token = await entorno.crearSesion().token(forzar: false)
+        XCTAssertEqual(token, "acceso-1")
+    }
+
+    func testRenovacionesConcurrentesCompartenElNuevoToken() async throws {
+        let entorno = EntornoSesion()
+        let sesion = entorno.crearSesion()
+        _ = try await sesion.enrolar(legajo: "0001", codigo: "codigo-prueba")
+        entorno.hora += 900_000
+        async let primero = sesion.token(forzar: false)
+        async let segundo = sesion.token(forzar: false)
+        let tokens = await [primero, segundo]
+        XCTAssertEqual(tokens, ["acceso-2", "acceso-2"])
+        XCTAssertEqual(entorno.peticiones.filter { $0.ruta == "/v1/auth/token" }.count, 1)
+        XCTAssertEqual(entorno.datosFirmados.last, Data("ASIS-refresh-v1\nrenovacion-1\n\(entorno.hora)".utf8))
+        XCTAssertEqual(entorno.persistido.sesion?.tokenAcceso, "acceso-2")
+    }
+
+    func testRenovacionAmbiguaNoReutilizaElTokenTrasReiniciar() async throws {
+        let entorno = EntornoSesion()
+        let sesion = entorno.crearSesion()
+        let identidad = try await sesion.enrolar(legajo: "0001", codigo: "codigo-prueba")
+        entorno.perderRenovacion = true
+        let token = await sesion.token(forzar: true)
+        let tokenTrasReinicio = await entorno.crearSesion().token(forzar: false)
+        XCTAssertNil(token)
+        XCTAssertNil(tokenTrasReinicio)
+        XCTAssertEqual(entorno.peticiones.filter { $0.ruta == "/v1/auth/token" }.count, 1)
+        XCTAssertEqual(entorno.persistido.sesion?.identidad, identidad)
+        XCTAssertTrue(entorno.persistido.requiereRecuperacion)
+    }
+
+    func testErrorDelCodigoPermiteCorregirloYAltaAmbiguaImpideReenviar() async throws {
+        let entorno = EntornoSesion()
+        let sesion = entorno.crearSesion()
+        entorno.codigoInvalido = true
+        await comprobarError("CODIGO_ENROLAMIENTO_INVALIDO", sesion: sesion)
+        entorno.codigoInvalido = false
+        entorno.perderAlta = true
+        await comprobarError("alta_sin_confirmacion", sesion: sesion)
+        await comprobarError("alta_sin_confirmacion", sesion: entorno.crearSesion())
+        XCTAssertEqual(entorno.peticiones.filter { $0.ruta == "/v1/enrolamientos" }.count, 2)
+    }
+
+    private func comprobarError(_ codigo: String, sesion: SesionAsignada) async {
+        do {
+            _ = try await sesion.enrolar(legajo: "0001", codigo: "codigo-prueba")
+            XCTFail("Se esperaba un error de enrolamiento")
+        } catch let error as ErrorAsistencia {
+            XCTAssertEqual(error.codigo, codigo)
+        } catch {
+            XCTFail("Se esperaba un error de asistencia")
+        }
+    }
+}
+
+private final class EntornoSesion {
+    let dispositivo = "F9514C33-628D-4DFE-AFEC-C6778665D55B"
+    var hora: Int64 = 1_800_000_000_000
+    var persistido = EstadoInstalacion()
+    var peticiones: [SolicitudAsistencia] = []
+    var datosFirmados: [Data] = []
+    var perderRenovacion = false
+    var perderAlta = false
+    var codigoInvalido = false
+
+    func crearSesion() -> SesionAsignada {
+        SesionAsignada(solicitar: solicitar, leer: { self.persistido }, guardar: { self.persistido = $0 },
+                       crearIdentificador: { "clave-local" }, obtenerClavePublica: { _ in Data([3, 4]) },
+                       firmar: { _, datos in self.datosFirmados.append(datos); return Data([1, 2]) },
+                       horaLocal: { self.hora }, version: "0.1.0", modelo: "Equipo de prueba")
+    }
+
+    func solicitar(_ solicitud: SolicitudAsistencia) async throws -> RespuestaAsistencia {
+        peticiones.append(solicitud)
+        switch solicitud.ruta {
+        case "/v1/meta": return RespuestaAsistencia(200, ["min_app_version": ["ios": "0.1.0"],
+                                                         "baliza": ["uuid": "A60C6017-68BD-491A-AD3D-0B0294B6A2CC"]])
+        case "/v1/time": return RespuestaAsistencia(200, ["server_time_ms": hora])
+        case "/v1/enrolamientos/desafios":
+            return RespuestaAsistencia(201, ["desafio_id": UUID().uuidString,
+                                             "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"])
+        case "/v1/enrolamientos":
+            if perderAlta { throw URLError(.timedOut) }
+            if codigoInvalido { return RespuestaAsistencia(400, ["code": "CODIGO_ENROLAMIENTO_INVALIDO"]) }
+            return RespuestaAsistencia(201, tokens(1).merging(["legajo": "0001", "device_id": dispositivo,
+                                                               "server_time_ms": hora]) { _, nuevo in nuevo })
+        case "/v1/auth/token":
+            if perderRenovacion { throw URLError(.timedOut) }
+            return RespuestaAsistencia(200, tokens(2))
+        default: throw URLError(.unsupportedURL)
+        }
+    }
+
+    private func tokens(_ indice: Int) -> [String: Any] {
+        ["access_token": "acceso-\(indice)", "refresh_token": "renovacion-\(indice)", "expires_in": 900, "token_type": "Bearer"]
+    }
+}
