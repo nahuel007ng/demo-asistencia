@@ -73,6 +73,31 @@ class SesionAsignadaTest {
         assertEquals(2, peticiones.count { it.ruta == "/v1/enrolamientos" })
     }
 
+    @Test fun unRechazoDeFormatoDejaCorregirLosDatosYMuestraLaReferencia() {
+        val referencia = "7f513890-396a-46a6-9826-50d930ceb322"
+        respuestaAlta = { RespuestaAsistencia(422, mapOf("code" to "REQUEST_INVALIDO", "request_id" to referencia,
+            "errors" to listOf(mapOf("pointer" to "/legajo")))) }
+        val error = runCatching { sesion().enrolar("legajo incorrecto", "codigo-prueba") }.exceptionOrNull() as ErrorAsistencia
+        assertTrue(error.mensaje.contains("legajo"))
+        assertTrue(error.mensaje.contains(referencia))
+        assertEquals(false, persistido.altaSinConfirmar)
+        assertEquals("clave-local", persistido.identificadorClaveLocal)
+    }
+
+    @Test fun elReintentoConfirmadoConservaLaClaveYRespetaUnAltaCompleta() {
+        respuestaAlta = { throw IOException() }
+        runCatching { sesion().enrolar("0001", "codigo-prueba") }
+        assertTrue(persistido.altaSinConfirmar)
+        sesion().prepararReintentoAlta()
+        assertEquals(false, persistido.altaSinConfirmar)
+        assertEquals("clave-local", persistido.identificadorClaveLocal)
+        assertEquals(1, peticiones.count { it.ruta == "/v1/enrolamientos" })
+        respuestaAlta = { RespuestaAsistencia(201, mapOf("legajo" to "0001", "device_id" to dispositivo) + tokens()) }
+        val identidad = sesion().enrolar("0001", "codigo-prueba")
+        sesion().prepararReintentoAlta()
+        assertEquals(identidad, persistido.sesion?.identidad)
+    }
+
     @Test fun laHoraDelKioscoCaducaYLasClavesSiguenSuVentana() {
         val reloj = RelojKiosco()
         assertNull(reloj.hora(100))

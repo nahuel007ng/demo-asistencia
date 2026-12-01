@@ -55,21 +55,30 @@ func interpretarRecibo(_ respuesta: RespuestaAsistencia, evento: String, consult
 
 struct ErrorAsistencia: Error {
     let codigo: String
+    let referencia: String?
 
-    init(_ codigo: String) { self.codigo = codigo }
+    init(_ codigo: String, referencia: String? = nil) {
+        self.codigo = codigo
+        self.referencia = referencia
+    }
 
     var mensaje: String {
+        let texto: String
         switch codigo {
-        case "CODIGO_ENROLAMIENTO_INVALIDO": return "El código no es válido o venció. Revisá el código."
-        case "DESAFIO_INVALIDO": return "El desafío venció. Volvé a intentar."
-        case "FIRMA_INVALIDA": return "La API no pudo verificar la clave del teléfono. Contactá al responsable."
-        case "REENROLAMIENTO_REQUIERE_APROBACION": return "El agente ya tiene un teléfono activo. Contactá al responsable."
-        case "alta_sin_confirmacion": return "El alta quedó sin confirmar. Pedile al responsable que revise el enrolamiento."
-        case "actualizacion_requerida": return "Actualizá la app para usar este ambiente."
-        case "perfil_incompatible": return "La baliza de este ambiente usa otro perfil. Contactá al responsable."
-        case "datos_incompletos": return "Ingresá el legajo y el código."
-        default: return "No se pudo comunicar con la API. Revisá la conexión y volvé a intentar."
+        case "CODIGO_ENROLAMIENTO_INVALIDO": texto = "El código no es válido o venció. Revisá el código."
+        case "DESAFIO_INVALIDO": texto = "El desafío venció. Volvé a intentar."
+        case "FIRMA_INVALIDA": texto = "La API no pudo verificar la clave del teléfono. Contactá al responsable."
+        case "REENROLAMIENTO_REQUIERE_APROBACION": texto = "El agente ya tiene un teléfono activo. Contactá al responsable."
+        case "alta_sin_confirmacion": texto = "El alta quedó sin confirmar. Pedile al responsable que revise el enrolamiento."
+        case "actualizacion_requerida": texto = "Actualizá la app para usar este ambiente."
+        case "perfil_incompatible": texto = "La baliza de este ambiente usa otro perfil. Contactá al responsable."
+        case "datos_incompletos": texto = "Ingresá el legajo y el código."
+        case "legajo_formato": texto = "La API rechazó el formato del legajo. Copiá el legajo de la lista. Conservá los ceros iniciales."
+        case "codigo_formato": texto = "La API rechazó el formato del código. Copiá el código de la lista."
+        case "REQUEST_INVALIDO": texto = "La API rechazó los datos del alta. Compartí la referencia con el responsable."
+        default: texto = "No se pudo comunicar con la API. Revisá la conexión y volvé a intentar."
         }
+        return referencia.map { "\(texto) Referencia \($0)." } ?? texto
     }
 }
 
@@ -160,6 +169,13 @@ actor SesionAsignada {
 
     func estado() throws -> EstadoInstalacion { try leer() }
 
+    func prepararReintentoAlta() throws {
+        var estado = try leer()
+        guard !enrolando, estado.sesion == nil, estado.altaSinConfirmar else { return }
+        estado.altaSinConfirmar = false
+        try guardar(estado)
+    }
+
     func enrolar(legajo: String, codigo: String) async throws -> IdentidadInstalacion {
         guard !enrolando else { throw ErrorAsistencia("alta_en_curso") }
         enrolando = true
@@ -196,11 +212,10 @@ actor SesionAsignada {
                          "app_version": version, "attestation": ["tipo": "ninguna"]]))
         } catch { throw ErrorAsistencia("alta_sin_confirmacion") }
         if respuesta.estado != 201 {
-            if let codigo = respuesta.datos["code"] as? String, Self.rechazosAlta.contains(codigo),
-               [400, 401, 409].contains(respuesta.estado) {
+            if let rechazo = errorDeAlta(respuesta) {
                 estado.altaSinConfirmar = false
                 try guardar(estado)
-                throw ErrorAsistencia(codigo)
+                throw rechazo
             }
             throw ErrorAsistencia("alta_sin_confirmacion")
         }
@@ -262,6 +277,19 @@ actor SesionAsignada {
     }
 
     private var cabeceras: [String: String] { ["X-App-Version": version, "X-App-Platform": "ios"] }
+
+    private func errorDeAlta(_ respuesta: RespuestaAsistencia) -> ErrorAsistencia? {
+        guard let codigo = respuesta.datos["code"] as? String else { return nil }
+        let referencia = (respuesta.datos["request_id"] as? String).flatMap { UUID(uuidString: $0)?.uuidString.lowercased() }
+        if respuesta.estado == 422, codigo == "REQUEST_INVALIDO" {
+            let campos = (respuesta.datos["errors"] as? [[String: Any]])?.compactMap { $0["pointer"] as? String } ?? []
+            if campos.contains("/legajo") { return ErrorAsistencia("legajo_formato", referencia: referencia) }
+            if campos.contains("/codigo") { return ErrorAsistencia("codigo_formato", referencia: referencia) }
+            return ErrorAsistencia(codigo, referencia: referencia)
+        }
+        guard [400, 401, 409].contains(respuesta.estado), Self.rechazosAlta.contains(codigo) else { return nil }
+        return ErrorAsistencia(codigo, referencia: referencia)
+    }
 
     private func verificarAmbiente() async throws {
         let datos = try await solicitar(.init(ruta: "/v1/meta")).exigir(200)

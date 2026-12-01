@@ -67,6 +67,36 @@ final class SesionAsignadaTests: XCTestCase {
         XCTAssertEqual(interpretarRecibo(.init(200, datos), evento: evento, consulta: true).marcacion, marcacion)
     }
 
+    func testRechazoDeFormatoPermiteCorregirYMuestraLaReferencia() async {
+        let entorno = EntornoSesion()
+        entorno.legajoInvalido = true
+        do {
+            _ = try await entorno.crearSesion().enrolar(legajo: "legajo incorrecto", codigo: "codigo-prueba")
+            XCTFail("Se esperaba un rechazo de formato")
+        } catch let error as ErrorAsistencia {
+            XCTAssertTrue(error.mensaje.contains("legajo"))
+            XCTAssertTrue(error.mensaje.contains(entorno.referencia))
+        } catch { XCTFail("Se esperaba un error de asistencia") }
+        XCTAssertFalse(entorno.persistido.altaSinConfirmar)
+        XCTAssertEqual(entorno.persistido.identificadorClaveLocal, "clave-local")
+    }
+
+    func testReintentoConfirmadoConservaLaClave() async throws {
+        let entorno = EntornoSesion()
+        entorno.perderAlta = true
+        let sesion = entorno.crearSesion()
+        await comprobarError("alta_sin_confirmacion", sesion: sesion)
+        XCTAssertTrue(entorno.persistido.altaSinConfirmar)
+        try await sesion.prepararReintentoAlta()
+        XCTAssertFalse(entorno.persistido.altaSinConfirmar)
+        XCTAssertEqual(entorno.persistido.identificadorClaveLocal, "clave-local")
+        XCTAssertEqual(entorno.peticiones.filter { $0.ruta == "/v1/enrolamientos" }.count, 1)
+        entorno.perderAlta = false
+        let identidad = try await sesion.enrolar(legajo: "0001", codigo: "codigo-prueba")
+        try await sesion.prepararReintentoAlta()
+        XCTAssertEqual(entorno.persistido.sesion?.identidad, identidad)
+    }
+
     private func comprobarError(_ codigo: String, sesion: SesionAsignada) async {
         do {
             _ = try await sesion.enrolar(legajo: "0001", codigo: "codigo-prueba")
@@ -81,6 +111,7 @@ final class SesionAsignadaTests: XCTestCase {
 
 private final class EntornoSesion {
     let dispositivo = "F9514C33-628D-4DFE-AFEC-C6778665D55B"
+    let referencia = "7f513890-396a-46a6-9826-50d930ceb322"
     var hora: Int64 = 1_800_000_000_000
     var persistido = EstadoInstalacion()
     var peticiones: [SolicitudAsistencia] = []
@@ -88,6 +119,7 @@ private final class EntornoSesion {
     var perderRenovacion = false
     var perderAlta = false
     var codigoInvalido = false
+    var legajoInvalido = false
 
     func crearSesion() -> SesionAsignada {
         SesionAsignada(solicitar: solicitar, leer: { self.persistido }, guardar: { self.persistido = $0 },
@@ -108,6 +140,8 @@ private final class EntornoSesion {
         case "/v1/enrolamientos":
             if perderAlta { throw URLError(.timedOut) }
             if codigoInvalido { return RespuestaAsistencia(400, ["code": "CODIGO_ENROLAMIENTO_INVALIDO"]) }
+            if legajoInvalido { return RespuestaAsistencia(422, ["code": "REQUEST_INVALIDO", "request_id": referencia,
+                                                               "errors": [["pointer": "/legajo"]]]) }
             return RespuestaAsistencia(201, tokens(1).merging(["legajo": "0001", "device_id": dispositivo,
                                                                "server_time_ms": hora]) { _, nuevo in nuevo })
         case "/v1/auth/token":

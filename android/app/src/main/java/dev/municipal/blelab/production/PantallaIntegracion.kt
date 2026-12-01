@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -73,6 +74,7 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
     var codigo by remember { mutableStateOf("") }
     var consultando by remember { mutableStateOf(true) }
     var perfil by remember { mutableStateOf<String?>(null) }
+    var confirmarReintento by remember { mutableStateOf(false) }
     val corrutinas = rememberCoroutineScope()
     val identidad = estado?.sesion?.identidad
     val ciclo = LocalLifecycleOwner.current.lifecycle
@@ -113,11 +115,40 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
         return
     }
     val altaSinConfirmar = estado?.altaSinConfirmar == true
+    if (altaSinConfirmar && confirmarReintento) {
+        AlertDialog(
+            onDismissRequest = { confirmarReintento = false },
+            title = { Text("Confirmá la revisión del alta") },
+            text = { Text("Si el responsable confirmó que podés volver a enrolar el teléfono, tocá Continuar.") },
+            dismissButton = { Button(onClick = { confirmarReintento = false }) { Text("Cancelar") } },
+            confirmButton = {
+                Button(onClick = {
+                    confirmarReintento = false
+                    consultando = true
+                    corrutinas.launch {
+                        try {
+                            withContext(Dispatchers.IO) { integracion.sesion.prepararReintentoAlta() }
+                            aviso = null
+                        } catch (cancelacion: CancellationException) {
+                            throw cancelacion
+                        } catch (_: Exception) {
+                            aviso = "No se pudo preparar el reintento. Contactá al responsable."
+                        } finally {
+                            leerEstado()
+                            consultando = false
+                        }
+                    }
+                }) { Text("Continuar") }
+            },
+        )
+    }
     FormularioIntegracion("Enrolar teléfono", modificador,
-        if (altaSinConfirmar) ErrorAsistencia("alta_sin_confirmacion").mensaje else aviso) {
+        aviso ?: if (altaSinConfirmar) ErrorAsistencia("alta_sin_confirmacion").mensaje else null) {
         if (estado == null) {
             if (consultando) Text("Abriendo la instalación…")
-        } else if (!altaSinConfirmar) {
+        } else if (altaSinConfirmar) {
+            Button(enabled = !consultando, onClick = { confirmarReintento = true }) { Text("Preparar reintento") }
+        } else {
             CampoIntegracion("Legajo", legajo, { legajo = it }, teclado = KeyboardType.Number)
             CampoIntegracion("Código de enrolamiento", codigo, { codigo = it }, confidencial = true)
             Button(enabled = !consultando && legajo.isNotBlank() && codigo.isNotBlank(), onClick = {

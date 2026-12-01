@@ -22,17 +22,23 @@ internal class RespuestaAsistencia(
     }
 }
 
-internal class ErrorAsistencia(val codigo: String) : IOException() {
-    val mensaje: String get() = when (codigo) {
-        "CODIGO_ENROLAMIENTO_INVALIDO" -> "El código no es válido o venció. Revisá el código."
-        "DESAFIO_INVALIDO" -> "El desafío venció. Volvé a intentar."
-        "FIRMA_INVALIDA" -> "La API no pudo verificar la clave del teléfono. Contactá al responsable."
-        "REENROLAMIENTO_REQUIERE_APROBACION" -> "El agente ya tiene un teléfono activo. Contactá al responsable."
-        "alta_sin_confirmacion" -> "El alta quedó sin confirmar. Pedile al responsable que revise el enrolamiento."
-        "actualizacion_requerida" -> "Actualizá la app para usar este ambiente."
-        "perfil_incompatible" -> "La baliza de este ambiente usa otro perfil. Contactá al responsable."
-        "datos_incompletos" -> "Ingresá el legajo y el código."
-        else -> "No se pudo comunicar con la API. Revisá la conexión y volvé a intentar."
+internal class ErrorAsistencia(val codigo: String, private val referencia: String? = null) : IOException() {
+    val mensaje: String get() {
+        val texto = when (codigo) {
+            "CODIGO_ENROLAMIENTO_INVALIDO" -> "El código no es válido o venció. Revisá el código."
+            "DESAFIO_INVALIDO" -> "El desafío venció. Volvé a intentar."
+            "FIRMA_INVALIDA" -> "La API no pudo verificar la clave del teléfono. Contactá al responsable."
+            "REENROLAMIENTO_REQUIERE_APROBACION" -> "El agente ya tiene un teléfono activo. Contactá al responsable."
+            "alta_sin_confirmacion" -> "El alta quedó sin confirmar. Pedile al responsable que revise el enrolamiento."
+            "actualizacion_requerida" -> "Actualizá la app para usar este ambiente."
+            "perfil_incompatible" -> "La baliza de este ambiente usa otro perfil. Contactá al responsable."
+            "datos_incompletos" -> "Ingresá el legajo y el código."
+            "legajo_formato" -> "La API rechazó el formato del legajo. Copiá el legajo de la lista. Conservá los ceros iniciales."
+            "codigo_formato" -> "La API rechazó el formato del código. Copiá el código de la lista."
+            "REQUEST_INVALIDO" -> "La API rechazó los datos del alta. Compartí la referencia con el responsable."
+            else -> "No se pudo comunicar con la API. Revisá la conexión y volvé a intentar."
+        }
+        return if (referencia == null) texto else "$texto Referencia $referencia."
     }
 }
 
@@ -71,6 +77,11 @@ internal class SesionAsignada(
 
     @Synchronized fun estado(): EstadoInstalacion = leer()
 
+    @Synchronized fun prepararReintentoAlta() {
+        val estado = leer()
+        if (estado.sesion == null && estado.altaSinConfirmar) guardar(EstadoInstalacion(estado.identificadorClaveLocal))
+    }
+
     @Synchronized fun enrolar(legajo: String, codigo: String): IdentidadInstalacion {
         val estado = leer()
         estado.sesion?.let { return it.identidad }
@@ -102,10 +113,10 @@ internal class SesionAsignada(
             throw ErrorAsistencia("alta_sin_confirmacion")
         }
         if (respuesta.estado != 201) {
-            val rechazo = respuesta.datos["code"] as? String
-            if (respuesta.estado in setOf(400, 401, 409) && rechazo != null && rechazo in rechazosAlta) {
+            val rechazo = errorDeAlta(respuesta)
+            if (rechazo != null) {
                 guardar(EstadoInstalacion(identificador))
-                throw ErrorAsistencia(rechazo)
+                throw rechazo
             }
             throw ErrorAsistencia("alta_sin_confirmacion")
         }
@@ -156,6 +167,22 @@ internal class SesionAsignada(
             throw ErrorAsistencia("respuesta_invalida")
         }
         return legajo
+    }
+
+    private fun errorDeAlta(respuesta: RespuestaAsistencia): ErrorAsistencia? {
+        val codigo = respuesta.datos["code"] as? String ?: return null
+        val referencia = (respuesta.datos["request_id"] as? String)?.lowercase(Locale.ROOT)?.takeIf(uuid::matches)
+        if (respuesta.estado == 422 && codigo == "REQUEST_INVALIDO") {
+            val campos = (respuesta.datos["errors"] as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.get("pointer") as? String }
+            val motivo = when {
+                "/legajo" in campos -> "legajo_formato"
+                "/codigo" in campos -> "codigo_formato"
+                else -> codigo
+            }
+            return ErrorAsistencia(motivo, referencia)
+        }
+        if (respuesta.estado !in setOf(400, 401, 409) || codigo !in rechazosAlta) return null
+        return ErrorAsistencia(codigo, referencia)
     }
 
     private fun credenciales(identidad: IdentidadInstalacion, datos: Map<String, Any?>): CredencialesInstalacion {

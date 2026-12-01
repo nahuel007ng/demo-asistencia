@@ -7,6 +7,7 @@ struct PantallaIntegracion: View {
     @Environment(\.scenePhase) private var fase
     @State private var legajo = ""
     @State private var codigo = ""
+    @State private var confirmarReintento = false
 
     init(origen: String) {
         _modelo = StateObject(wrappedValue: ModeloIntegracion(origen: origen))
@@ -32,6 +33,8 @@ struct PantallaIntegracion: View {
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(modelo.ocupado || legajo.trimmingCharacters(in: .whitespaces).isEmpty || codigo.isEmpty)
+                        } else if modelo.altaSinConfirmar {
+                            Button("Preparar reintento") { confirmarReintento = true }.disabled(modelo.ocupado)
                         } else if modelo.ocupado {
                             ProgressView("Abriendo la instalación…")
                         }
@@ -42,6 +45,12 @@ struct PantallaIntegracion: View {
                 .background { MunicipalBackdrop().ignoresSafeArea() }
                 .tint(MunicipalColors.blue)
             }
+        }
+        .alert("Confirmá la revisión del alta", isPresented: $confirmarReintento) {
+            Button("Cancelar", role: .cancel) {}
+            Button("Continuar") { modelo.prepararReintento() }
+        } message: {
+            Text("Si el responsable confirmó que podés volver a enrolar el teléfono, tocá Continuar.")
         }
         .task { await modelo.abrir() }
         .task(id: fase == .active && modelo.fichadas != nil) {
@@ -62,6 +71,7 @@ private final class ModeloIntegracion: ObservableObject {
     @Published private(set) var aviso: String?
     @Published private(set) var ocupado = true
     @Published private(set) var mostrarFormulario = false
+    @Published private(set) var altaSinConfirmar = false
     private let integracion: IntegracionIOS?
 
     init(origen: String) {
@@ -77,6 +87,7 @@ private final class ModeloIntegracion: ObservableObject {
         }
         do {
             let estado = try await integracion.sesion.estado()
+            altaSinConfirmar = estado.altaSinConfirmar
             if let identidad = estado.sesion?.identidad {
                 if fichadas == nil { fichadas = try integracion.fichadas(identidad) }
                 legajo = identidad.legajo
@@ -109,6 +120,21 @@ private final class ModeloIntegracion: ObservableObject {
 
     func actualizarPerfil() async {
         if let verificado = try? await integracion?.sesion.perfil() { legajo = verificado }
+    }
+
+    func prepararReintento() {
+        guard let integracion, !ocupado else { return }
+        ocupado = true
+        Task {
+            do {
+                try await integracion.sesion.prepararReintentoAlta()
+                aviso = nil
+                await abrir()
+            } catch {
+                aviso = "No se pudo preparar el reintento. Contactá al responsable."
+                ocupado = false
+            }
+        }
     }
 
     func actualizarAviso() async {
