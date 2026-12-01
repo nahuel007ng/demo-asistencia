@@ -118,31 +118,33 @@ private val MunicipalTypography = with(Typography()) {
     )
 }
 
-private val MunicipalScheme = darkColorScheme(
-    primary = MunicipalColors.sky,
-    onPrimary = MunicipalColors.surface,
-    primaryContainer = MunicipalColors.blue,
-    onPrimaryContainer = MunicipalColors.ink,
-    secondary = MunicipalColors.action,
-    onSecondary = MunicipalColors.surface,
-    secondaryContainer = MunicipalColors.surface,
-    onSecondaryContainer = MunicipalColors.ink,
-    background = MunicipalColors.background,
-    onBackground = MunicipalColors.ink,
-    surface = MunicipalColors.surface,
-    onSurface = MunicipalColors.ink,
-    surfaceVariant = MunicipalColors.surface,
-    onSurfaceVariant = MunicipalColors.muted,
-    error = MunicipalColors.error,
-    onError = MunicipalColors.ink,
-    errorContainer = MunicipalColors.error,
-    onErrorContainer = MunicipalColors.ink,
-    surfaceContainer = MunicipalColors.surface,
-    surfaceContainerHigh = MunicipalColors.surface,
-    surfaceContainerHighest = MunicipalColors.surface,
-    surfaceTint = Color.Transparent,
-    outline = MunicipalColors.muted,
-)
+internal val esquemaMunicipal by lazy {
+    darkColorScheme(
+        primary = MunicipalColors.sky,
+        onPrimary = MunicipalColors.surface,
+        primaryContainer = MunicipalColors.blue,
+        onPrimaryContainer = MunicipalColors.ink,
+        secondary = MunicipalColors.action,
+        onSecondary = MunicipalColors.surface,
+        secondaryContainer = MunicipalColors.surface,
+        onSecondaryContainer = MunicipalColors.ink,
+        background = MunicipalColors.background,
+        onBackground = MunicipalColors.ink,
+        surface = MunicipalColors.surface,
+        onSurface = MunicipalColors.ink,
+        surfaceVariant = MunicipalColors.surface,
+        onSurfaceVariant = MunicipalColors.muted,
+        error = MunicipalColors.error,
+        onError = MunicipalColors.ink,
+        errorContainer = MunicipalColors.error,
+        onErrorContainer = MunicipalColors.ink,
+        surfaceContainer = MunicipalColors.surface,
+        surfaceContainerHigh = MunicipalColors.surface,
+        surfaceContainerHighest = MunicipalColors.surface,
+        surfaceTint = Color.Transparent,
+        outline = MunicipalColors.muted,
+    )
+}
 
 @Composable
 fun MunicipalTheme(content: @Composable () -> Unit) {
@@ -155,7 +157,7 @@ fun MunicipalTheme(content: @Composable () -> Unit) {
             controller.isAppearanceLightNavigationBars = false
         }
     }
-    MaterialTheme(colorScheme = MunicipalScheme, typography = MunicipalTypography) {
+    MaterialTheme(colorScheme = esquemaMunicipal, typography = MunicipalTypography) {
         Surface(Modifier.fillMaxSize(), color = MunicipalColors.background, contentColor = MunicipalColors.ink, content = content)
     }
 }

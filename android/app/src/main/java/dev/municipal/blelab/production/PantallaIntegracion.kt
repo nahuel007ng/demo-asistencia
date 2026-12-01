@@ -7,12 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.municipal.blelab.BuildConfig
 import dev.municipal.blelab.ui.MunicipalColors
+import dev.municipal.blelab.ui.MunicipalAction
 import dev.municipal.blelab.ui.AvisoDeInterfaz
 import dev.municipal.blelab.ui.ColumnaMunicipal
 import dev.municipal.blelab.ui.MunicipalGlass
@@ -81,7 +82,7 @@ internal fun PantallaIntegracion(integracion: IntegracionAndroid, modificador: M
             FormularioIntegracion("Asistencia · Pruebas", modificador, aviso) {
                 Text("Elegí el rol de este equipo.", color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge)
                 for ((opcion, etiqueta) in listOf(RolDePruebas.AGENTE to "Agente", RolDePruebas.KIOSCO to "Kiosco")) {
-                    Button(enabled = !guardando, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                    MunicipalAction(etiqueta, enabled = !guardando, modifier = Modifier.fillMaxWidth(), onClick = {
                         guardando = true
                         corrutinas.launch {
                             try {
@@ -93,7 +94,7 @@ internal fun PantallaIntegracion(integracion: IntegracionAndroid, modificador: M
                                 aviso = "No se pudo guardar el rol. Volvé a intentar."
                             } finally { guardando = false }
                         }
-                    }) { Text(etiqueta) }
+                    })
                 }
             }
         }
@@ -160,9 +161,9 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
             onDismissRequest = { confirmarReintento = false },
             title = { Text("Confirmá la revisión del alta") },
             text = { Text("Si el responsable confirmó que podés volver a enrolar el teléfono, tocá Continuar.") },
-            dismissButton = { Button(onClick = { confirmarReintento = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { confirmarReintento = false }) { Text("Cancelar", color = MunicipalColors.sky) } },
             confirmButton = {
-                Button(onClick = {
+                TextButton(onClick = {
                     confirmarReintento = false
                     consultando = true
                     corrutinas.launch {
@@ -178,7 +179,7 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
                             consultando = false
                         }
                     }
-                }) { Text("Continuar") }
+                }) { Text("Continuar", color = MunicipalColors.sky) }
             },
         )
     }
@@ -188,11 +189,12 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
             if (estado == null) {
                 if (consultando) Text("Abriendo la instalación…")
             } else if (altaSinConfirmar) {
-                Button(enabled = !consultando, onClick = { confirmarReintento = true }) { Text("Preparar reintento") }
+                MunicipalAction("Preparar reintento", enabled = !consultando, modifier = Modifier.fillMaxWidth(),
+                    onClick = { confirmarReintento = true })
             } else {
                 CampoIntegracion("Legajo", legajo, { legajo = it }, teclado = KeyboardType.Number)
                 CampoIntegracion("Código de enrolamiento", codigo, { codigo = it }, confidencial = true)
-                Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                MunicipalAction(if (consultando) "Enrolando…" else "Enrolar teléfono", modifier = Modifier.fillMaxWidth(),
                     enabled = !consultando && legajo.isNotBlank() && codigo.isNotBlank(), onClick = {
                     consultando = true
                     aviso = null
@@ -210,7 +212,7 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
                             consultando = false
                         }
                     }
-                }) { Text(if (consultando) "Enrolando…" else "Enrolar teléfono") }
+                })
             }
         }
     }
@@ -312,12 +314,12 @@ private fun FormularioClaves(kioscoGuardado: String?, modificador: Modifier, can
         CampoIntegracion("ID de clave", clave, { clave = it })
         CampoIntegracion("Ventana inicial", desde, { desde = it }, teclado = KeyboardType.Number)
         CampoIntegracion("Secreto hexadecimal", secreto, { secreto = it }, confidencial = true)
-        Button(enabled = !guardando, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+        MunicipalAction("Guardar clave", enabled = !guardando, modifier = Modifier.fillMaxWidth(), onClick = guardarClave@{
             val provision = try {
                 ProvisionKiosco(kiosco.trim(), clave.trim(), desde.trim().toLong(), secreto.trim())
             } catch (_: IllegalArgumentException) {
                 aviso = "Revisá los identificadores, la ventana y los 64 caracteres hexadecimales."
-                return@Button
+                return@guardarClave
             }
             guardando = true
             aviso = null
@@ -326,9 +328,9 @@ private fun FormularioClaves(kioscoGuardado: String?, modificador: Modifier, can
                 aviso = fallo
                 guardando = false
             }
-        }) { Text("Guardar clave") }
-        if (kioscoGuardado != null) OutlinedButton(enabled = !guardando, onClick = cancelar,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Volver al kiosco") }
+        })
+        if (kioscoGuardado != null) TextButton(enabled = !guardando, onClick = cancelar,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Volver al kiosco", color = MunicipalColors.sky) }
     }
 }
 
@@ -347,8 +349,13 @@ private fun FormularioIntegracion(titulo: String, modificador: Modifier, aviso: 
 private fun CampoIntegracion(etiqueta: String, valor: String, cambiar: (String) -> Unit,
     confidencial: Boolean = false, teclado: KeyboardType = KeyboardType.Text,
 ) {
-    OutlinedTextField(value = valor, onValueChange = { cambiar(it.take(128)) }, label = { Text(etiqueta) },
+    OutlinedTextField(value = valor, onValueChange = { cambiar(it.take(128)) }, label = { Text(etiqueta, color = MunicipalColors.muted) },
         modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = MunicipalColors.ink, unfocusedTextColor = MunicipalColors.ink,
+            focusedBorderColor = MunicipalColors.sky, unfocusedBorderColor = MunicipalColors.muted,
+            cursorColor = MunicipalColors.sky,
+        ),
         keyboardOptions = KeyboardOptions(keyboardType = if (confidencial) KeyboardType.Password else teclado),
         visualTransformation = if (confidencial) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
     )

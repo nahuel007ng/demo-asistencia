@@ -3,8 +3,15 @@ package dev.municipal.blelab.ui
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.graphics.toArgb
 
 class IdentidadVisualTest {
+    @Test fun losControlesRecibenLosColoresCuandoPrimeroSeLeeElFondoDelArranque() {
+        assertEquals(PaletaOscura.fondo, MunicipalColors.background.toArgb() and 0xffffff)
+        assertEquals(PaletaOscura.primario, esquemaMunicipal.primary.toArgb() and 0xffffff)
+        assertEquals(PaletaOscura.secundario, esquemaMunicipal.outline.toArgb() and 0xffffff)
+    }
+
     @Test fun laPaletaInstitucionalTieneContrasteParaTextoYAcciones() {
         assertEquals(0x002454, PaletaOscura.fondo)
         assertEquals(0x001A3D, PaletaOscura.superficie)
