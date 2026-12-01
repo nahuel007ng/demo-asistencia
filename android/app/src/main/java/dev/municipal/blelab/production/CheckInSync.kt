@@ -31,6 +31,29 @@ internal data class RemoteReceipt(
     val retryAfterMillis: Long = 0,
 )
 
+private val formatoIdentificadorMarcacion = Regex("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+internal fun interpretarRecibo(respuesta: RespuestaAsistencia, evento: String, consulta: Boolean): RemoteReceipt {
+    val codigo = respuesta.datos["code"] as? String
+    if (respuesta.estado == 401 && codigo == "sesion_invalida") return RemoteReceipt(codigo)
+    if (respuesta.estado in setOf(400, 403, 409, 415) && !codigo.isNullOrBlank()) return RemoteReceipt("rechazada")
+    val reintentar = RemoteReceipt("retry", retryAfterMillis = respuesta.esperaMilisegundos)
+    if (respuesta.datos["event_id"] != evento) return reintentar
+    val decision = respuesta.datos["decision"] as? String ?: return reintentar
+    val confirmado = decision in setOf("aceptada", "aceptada_con_observacion")
+    val estadoEnvio = when (decision) {
+        "aceptada", "aceptada_con_observacion" -> 201
+        "en_revision" -> 202
+        "rechazada" -> 422
+        else -> return reintentar
+    }
+    val esperado = if (consulta) 200 else estadoEnvio
+    val marcacion = respuesta.datos["checkin_id"] as? String
+    if (respuesta.estado != esperado || confirmado != (marcacion != null) ||
+        marcacion != null && !formatoIdentificadorMarcacion.matches(marcacion)) return reintentar
+    return RemoteReceipt(decision, marcacion)
+}
+
 internal fun interface CheckInTransport {
     fun request(token: String, event: PendingCheckIn): RemoteReceipt
 }

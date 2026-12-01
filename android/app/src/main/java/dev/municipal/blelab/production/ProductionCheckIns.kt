@@ -30,44 +30,33 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import javax.net.ssl.HttpsURLConnection
 
 data class ProductionAgent(
     val accountId: String,
     val keyId: String,
     val token: suspend (forceRefresh: Boolean) -> String?,
+    val aliasClaveLocal: String? = null,
 )
 
-class ProductionCheckIns(context: Context, url: URL, private val audience: String, agent: ProductionAgent) {
+class ProductionCheckIns(context: Context, url: URL, private val audience: String, agent: ProductionAgent, usarNgrok: Boolean = false) {
     private val suffix = ProductionEvidence.encode(
         MessageDigest.getInstance("SHA-256").digest("$audience\u0000${agent.accountId}".encodeToByteArray()),
     )
     private val journal = EncryptedJournal(File(context.noBackupFilesDir, "fichadas/$suffix"), "fichadas.queue.$suffix")
-    private val synchronization = CheckInSync(journal, HttpsCheckInTransport(url))
+    private val synchronization = CheckInSync(journal, HttpsCheckInTransport(ClienteHttpsAsistencia(url, usarNgrok)))
     private val keyMutex = Mutex()
     private val syncMutex = Mutex()
     private val refresh = agent.token
     private val keyId = agent.keyId
-    private val keyAlias = "fichadas.sign.$suffix.$keyId"
+    private val clave = ClaveInstalacionAndroid(agent.aliasClaveLocal ?: "fichadas.sign.$suffix.$keyId")
 
     init {
         require(agent.accountId.isNotBlank() && audience.isNotBlank())
         require(keyId.matches(Regex("[A-Za-z0-9_-]{1,128}")))
     }
 
-    /** Called by the municipal enrollment flow to register the X.509 SPKI public key. */
     suspend fun enrollmentPublicKey(): ByteArray = withContext(Dispatchers.IO) {
-        keyMutex.withLock {
-            val store = keyStore()
-            val existing = store.getCertificate(keyAlias)?.publicKey
-            (existing ?: KeyPairGenerator.getInstance("EC", "AndroidKeyStore").run {
-                initialize(KeyGenParameterSpec.Builder(keyAlias, KeyProperties.PURPOSE_SIGN)
-                    .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
-                    .setDigests(KeyProperties.DIGEST_SHA256)
-                    .build())
-                generateKeyPair().public
-            }).encoded
-        }
+        keyMutex.withLock { clave.publica() }
     }
 
     suspend fun enqueue(action: String, evidence: CapturedEvidence, capturedAt: Long): PendingCheckIn =
@@ -85,13 +74,7 @@ class ProductionCheckIns(context: Context, url: URL, private val audience: Strin
                 val input = listOf(header, payload).joinToString(".") {
                     ProductionEvidence.encode(it.toString().encodeToByteArray())
                 }
-                val privateKey = keyStore().getKey(keyAlias, null) as? PrivateKey
-                    ?: throw IllegalStateException("Instalación sin clave registrada")
-                val signature = Signature.getInstance("SHA256withECDSA").run {
-                    initSign(privateKey)
-                    update(input.encodeToByteArray())
-                    rawSignature(sign())
-                }
+                val signature = rawSignature(clave.firmar(input.encodeToByteArray()))
                 PendingCheckIn(id, action, "$input.${ProductionEvidence.encode(signature)}").also(journal::save)
             }
         }
@@ -127,7 +110,29 @@ class ProductionCheckIns(context: Context, url: URL, private val audience: Strin
     }
 }
 
-private fun keyStore(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+internal class ClaveInstalacionAndroid(val alias: String) {
+    fun publica(): ByteArray {
+        val existente = almacenClavesAndroid().getCertificate(alias)?.publicKey
+        return (existente ?: KeyPairGenerator.getInstance("EC", "AndroidKeyStore").run {
+            initialize(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+                .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+                .setDigests(KeyProperties.DIGEST_SHA256).build())
+            generateKeyPair().public
+        }).encoded
+    }
+
+    fun firmar(datos: ByteArray): ByteArray {
+        val privada = almacenClavesAndroid().getKey(alias, null) as? PrivateKey
+            ?: throw IllegalStateException("Instalación sin clave registrada")
+        return Signature.getInstance("SHA256withECDSA").run {
+            initSign(privada)
+            update(datos)
+            sign()
+        }
+    }
+}
+
+internal fun almacenClavesAndroid(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
 private class EncryptedJournal(private val path: File, private val alias: String) : CheckInJournal {
     @Synchronized
@@ -169,7 +174,7 @@ private class EncryptedJournal(private val path: File, private val alias: String
         }
     }
 
-    private fun key(): SecretKey = (keyStore().getKey(alias, null) as? SecretKey)
+    private fun key(): SecretKey = (almacenClavesAndroid().getKey(alias, null) as? SecretKey)
         ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
             init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
@@ -180,66 +185,11 @@ private class EncryptedJournal(private val path: File, private val alias: String
         }
 }
 
-private class HttpsCheckInTransport(private val base: URL) : CheckInTransport {
-    init {
-        require(base.protocol == "https" && !base.host.isNullOrBlank() && base.userInfo == null &&
-            base.query == null && base.ref == null && base.path in setOf("", "/"))
-    }
-
+private class HttpsCheckInTransport(private val cliente: ClienteHttpsAsistencia) : CheckInTransport {
     override fun request(token: String, event: PendingCheckIn): RemoteReceipt {
-        val jws = event.jws
-        val path = "/v1/fichadas" + if (jws == null) "/${event.id}" else ""
-        val connection = URL(base, path).openConnection() as HttpsURLConnection
-        try {
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = 8_000
-            connection.readTimeout = 8_000
-            connection.requestMethod = if (jws == null) "GET" else "POST"
-            connection.setRequestProperty("Authorization", "Bearer $token")
-            if (jws != null) {
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
-                connection.outputStream.use { it.write(JSONObject().put("jws", jws).toString().encodeToByteArray()) }
-            }
-            val status = connection.responseCode
-            if (status == 401) return RemoteReceipt("sesion_invalida")
-            if (status == 429 || status >= 500) return RemoteReceipt("retry", retryAfterMillis = retryDelay(connection))
-            if (status in setOf(400, 403, 409)) return RemoteReceipt("rechazada")
-            if (status !in setOf(200, 201, 202, 422)) return RemoteReceipt("retry")
-            val stream = if (status < 400) connection.inputStream else connection.errorStream ?: throw IOException()
-            val raw = stream.use { it.bufferedReader().readLinesBounded() }
-            return try {
-                val receipt = JSONObject(raw)
-                val id = receipt.optString("checkin_id").ifEmpty { null }
-                val decision = receipt.getString("decision")
-                if (receipt.getString("event_id") != event.id ||
-                    decision in setOf("aceptada", "aceptada_con_observacion") && id == null
-                ) RemoteReceipt("retry")
-                else RemoteReceipt(decision, id)
-            } catch (_: org.json.JSONException) {
-                RemoteReceipt("retry")
-            }
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun retryDelay(connection: HttpsURLConnection): Long {
-        val value = connection.getHeaderField("Retry-After") ?: return 0
-        val seconds = value.toLongOrNull()
-        if (seconds != null) return seconds.coerceIn(0, 7 * 86_400) * 1000
-        val date = connection.getHeaderFieldDate("Retry-After", 0)
-        return (date - System.currentTimeMillis()).coerceIn(0, 7 * 86_400_000L)
-    }
-
-    private fun java.io.Reader.readLinesBounded(): String {
-        val buffer = CharArray(4096)
-        val result = StringBuilder()
-        while (true) {
-            val length = read(buffer)
-            if (length < 0) return result.toString()
-            if (result.length + length > 16_384) throw IOException("Respuesta demasiado grande")
-            result.append(buffer, 0, length)
-        }
+        val cuerpo = event.jws?.let { mapOf("jws" to it) }
+        val ruta = if (cuerpo == null) "/v1/fichadas/${event.id}" else "/v1/fichadas"
+        val respuesta = cliente.solicitar(SolicitudAsistencia(ruta, mapOf("Authorization" to "Bearer $token"), cuerpo))
+        return interpretarRecibo(respuesta, event.id, consulta = cuerpo == null)
     }
 }

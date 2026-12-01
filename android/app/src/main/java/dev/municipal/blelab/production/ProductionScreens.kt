@@ -86,7 +86,9 @@ data class ProductionKiosk(
 }
 
 @Composable
-fun ProductionAttendanceScreen(service: ProductionCheckIns, modifier: Modifier = Modifier) {
+fun ProductionAttendanceScreen(
+    service: ProductionCheckIns, modifier: Modifier = Modifier, legajo: String? = null, avisoSesion: String? = null,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var capture by remember(service) { mutableStateOf<ProductionCapture?>(null) }
@@ -205,6 +207,8 @@ fun ProductionAttendanceScreen(service: ProductionCheckIns, modifier: Modifier =
     Column(modifier.verticalScroll(desplazamiento).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (resultado != null) PanelResultadoFichada(resultado)
         else Text("Fichar asistencia", style = MaterialTheme.typography.headlineSmall)
+        if (legajo != null) Text("Legajo $legajo")
+        if (avisoSesion != null) Text(avisoSesion, color = MunicipalColors.error)
         if (falloDelIntento != null && missing(context, permissions).isNotEmpty()) AccionAjustesDeLaApp()
         if (message.isNotEmpty()) Text(message)
         if (attempt != null) {
@@ -237,7 +241,9 @@ internal class EstadoKioscoProductivo : ViewModel() {
 }
 
 @Composable
-fun ProductionKioskScreen(kiosk: ProductionKiosk, modifier: Modifier = Modifier) {
+fun ProductionKioskScreen(
+    kiosk: ProductionKiosk, modifier: Modifier = Modifier, gestionarClaves: (() -> Unit)? = null, avisoConexion: String? = null,
+) {
     val context = LocalContext.current
     val estado: EstadoKioscoProductivo = viewModel(key = "kiosco:${kiosk.id}")
     var qr by remember(kiosk) { mutableStateOf<String?>(null) }
@@ -308,7 +314,9 @@ fun ProductionKioskScreen(kiosk: ProductionKiosk, modifier: Modifier = Modifier)
         segundosRestantes = segundosRestantes,
         modificador = modifier,
         informacionAdicional = {
-            if (message.isNotEmpty()) Text(message, color = MunicipalColors.error)
+            val aviso = message.ifEmpty { avisoConexion.orEmpty() }
+            if (aviso.isNotEmpty()) Text(aviso, color = MunicipalColors.error)
+            if (!estado.activo && gestionarClaves != null) Button(onClick = gestionarClaves) { Text("Cargar otra clave") }
         },
     ) {
         MunicipalAction(

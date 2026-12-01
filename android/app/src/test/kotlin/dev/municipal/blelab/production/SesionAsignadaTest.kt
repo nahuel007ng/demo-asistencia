@@ -88,6 +88,17 @@ class SesionAsignadaTest {
         assertEquals("k02", claves.paraVentana(15)?.id)
     }
 
+    @Test fun unReciboNecesitaElEventoElEstadoHttpYLaMarcacionEsperados() {
+        val evento = UUID.randomUUID().toString()
+        val marcacion = UUID.randomUUID().toString()
+        val datos = mapOf("event_id" to evento, "decision" to "aceptada", "checkin_id" to marcacion)
+        assertEquals("retry", interpretarRecibo(RespuestaAsistencia(422, datos), evento, consulta = false).decision)
+        assertEquals("retry", interpretarRecibo(RespuestaAsistencia(201, datos - "checkin_id"), evento, consulta = false).decision)
+        assertEquals("retry", interpretarRecibo(RespuestaAsistencia(201, datos), "otro", consulta = false).decision)
+        assertEquals(marcacion, interpretarRecibo(RespuestaAsistencia(201, datos), evento, consulta = false).checkinId)
+        assertEquals(marcacion, interpretarRecibo(RespuestaAsistencia(200, datos), evento, consulta = true).checkinId)
+    }
+
     private fun sesion() = SesionAsignada(
         solicitar = { solicitud ->
             peticiones += solicitud

@@ -54,7 +54,7 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
       - name: Tests, Android Lint and debug APK
-        run: bash gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --console=plain
+        run: bash gradlew :core:test :app:testLaboratorioDebugUnitTest :app:testIntegracionDebugUnitTest :app:lintLaboratorioDebug :app:lintIntegracionDebug :app:assembleDebug --no-daemon --console=plain
       - name: Reports
         if: ${{ always() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

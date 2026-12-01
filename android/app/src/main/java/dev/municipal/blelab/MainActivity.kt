@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import dev.municipal.blelab.production.ProductionAttendanceScreen
 import dev.municipal.blelab.production.ProductionKioskScreen
+import dev.municipal.blelab.production.PantallaIntegracion
 import dev.municipal.blelab.service.LabSessionService
 import dev.municipal.blelab.ui.LabApp
 import dev.municipal.blelab.ui.LabViewModel
@@ -56,6 +57,15 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableEdgeToEdge()
         setContent {
+            if (BuildConfig.INTEGRACION_ASISTENCIA) {
+                MunicipalTheme {
+                    val modificador = Modifier.fillMaxSize().safeDrawingPadding()
+                    val integracion = deployment.integracion
+                    if (integracion == null) Text("Falta configurar la URL de pruebas.", modificador)
+                    else PantallaIntegracion(integracion, modificador)
+                }
+                return@setContent
+            }
             if (deployment.productionMode) {
                 MunicipalTheme {
                     val modifier = Modifier.fillMaxSize().safeDrawingPadding()
@@ -81,7 +91,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (deployment.productionMode) return
+        if (deployment.productionMode || BuildConfig.INTEGRACION_ASISTENCIA) return
         val intent = Intent(this, LabSessionService::class.java)
         promoteServiceIfAllowed(intent)
         bindService(intent, connection, Context.BIND_AUTO_CREATE)
@@ -94,7 +104,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        if (deployment.productionMode) {
+        if (deployment.productionMode || BuildConfig.INTEGRACION_ASISTENCIA) {
             super.onStop()
             return
         }
