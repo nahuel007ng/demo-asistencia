@@ -3,39 +3,36 @@ import SwiftUI
 import UIKit
 
 enum MunicipalColors {
-    static let background = Color.white
-    static let surface = Color(red: 249 / 255, green: 250 / 255, blue: 251 / 255)
-    static let ink = Color(red: 17 / 255, green: 24 / 255, blue: 39 / 255)
-    static let muted = Color(red: 107 / 255, green: 114 / 255, blue: 128 / 255)
-    static let navy = Color(red: 0, green: 36 / 255, blue: 84 / 255)
-    static let blue = Color(red: 15 / 255, green: 76 / 255, blue: 148 / 255)
-    static let sky = Color(red: 69 / 255, green: 181 / 255, blue: 219 / 255)
-    static let action = Color(red: 240 / 255, green: 144 / 255, blue: 27 / 255)
-    static let teal = Color(red: 0, green: 81 / 255, blue: 81 / 255)
-    static let error = Color(red: 220 / 255, green: 38 / 255, blue: 38 / 255)
+    static let background = colorSrgb(PaletaOscura.fondo)
+    static let surface = colorSrgb(PaletaOscura.superficie)
+    static let ink = colorSrgb(PaletaOscura.texto)
+    static let muted = colorSrgb(PaletaOscura.secundario)
+    static let blue = colorSrgb(PaletaOscura.institucional)
+    static let sky = colorSrgb(PaletaOscura.primario)
+    static let action = colorSrgb(PaletaOscura.acento)
+    static let error = colorSrgb(PaletaOscura.error)
+}
+
+func colorSrgb(_ valor: Int) -> Color {
+    Color(.sRGB, red: Double((valor >> 16) & 255) / 255, green: Double((valor >> 8) & 255) / 255,
+          blue: Double(valor & 255) / 255)
 }
 
 struct PanelResultadoFichada: View {
     let resultado: ResultadoFichada
 
-    private var fondo: Color {
-        switch resultado.tono {
-        case .confirmacion: return MunicipalColors.teal
-        case .error: return MunicipalColors.error
-        case .observacion: return MunicipalColors.action.opacity(0.18)
-        case .aviso: return MunicipalColors.sky.opacity(0.16)
-        }
-    }
+    private var fondo: Color { colorSrgb(colorResultado(resultado.tono)) }
 
     private var tinta: Color {
-        resultado.tono == .confirmacion || resultado.tono == .error ? .white : MunicipalColors.navy
+        resultado.tono == .confirmacion || resultado.tono == .error ? MunicipalColors.ink : MunicipalColors.surface
     }
 
     private var icono: String {
         switch resultado.tono {
         case .confirmacion: return "checkmark"
         case .error, .observacion: return "exclamationmark.triangle"
-        case .aviso: return "clock"
+        case .aviso: return "info.circle"
+        case .pendiente: return "clock"
         }
     }
 
@@ -56,7 +53,7 @@ struct PanelResultadoFichada: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             let forma = RoundedRectangle(cornerRadius: 24, style: .continuous)
-            forma.fill(.white).overlay { forma.fill(fondo) }
+            forma.fill(fondo)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -116,8 +113,8 @@ struct MunicipalBackdrop: View {
                 if !solid {
                     RadialGradient(
                         stops: [
-                            .init(color: MunicipalColors.sky.opacity(0.26), location: 0),
-                            .init(color: MunicipalColors.sky.opacity(0.10), location: 0.52),
+                            .init(color: MunicipalColors.sky.opacity(0.10), location: 0),
+                            .init(color: MunicipalColors.sky.opacity(0.04), location: 0.52),
                             .init(color: MunicipalColors.sky.opacity(0), location: 1),
                         ],
                         center: UnitPoint(x: 0.12, y: 0.12),
@@ -170,84 +167,129 @@ struct MunicipalPage<Content: View, Action: View>: View {
     }
 }
 
-private struct MunicipalGlassModifier: ViewModifier {
-    var cornerRadius: CGFloat
-    @Environment(\.accessibilityReduceTransparency) private var solid
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if solid {
-            content.background {
-                shape.fill(MunicipalColors.surface)
-                    .overlay { shape.strokeBorder(MunicipalColors.blue.opacity(0.22)) }
-            }
-        } else {
-            liquid(content, shape: shape)
-        }
-    }
-
-    @ViewBuilder
-    private func liquid(_ content: Content, shape: RoundedRectangle) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            frosted(content, shape: shape)
-        }
-        #else
-        frosted(content, shape: shape)
-        #endif
-    }
-
-    private func frosted(_ content: Content, shape: RoundedRectangle) -> some View {
-        let glaze = LinearGradient(
-            colors: [.white.opacity(0.78), MunicipalColors.sky.opacity(0.10), MunicipalColors.blue.opacity(0.06)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-        let rim = LinearGradient(
-            colors: [.white, MunicipalColors.sky.opacity(0.42), MunicipalColors.blue.opacity(0.22)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-        return content.background {
-            shape.fill(.regularMaterial)
-                .overlay { shape.fill(glaze) }
-                .overlay { shape.strokeBorder(rim) }
-                .shadow(color: MunicipalColors.navy.opacity(0.12), radius: 8, y: 4)
-        }
-    }
-}
-
 extension View {
     func municipalGlass(cornerRadius: CGFloat = 24) -> some View {
-        modifier(MunicipalGlassModifier(cornerRadius: cornerRadius))
+        background {
+            let forma = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            forma.fill(MunicipalColors.surface)
+                .overlay { forma.strokeBorder(MunicipalColors.sky.opacity(0.25)) }
+        }
     }
 }
 
 struct BrandLockup: View {
     let title: String
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Image("isologotipo_catamarca.png", bundle: MunicipalAssets.bundle)
-                .resizable()
-                .scaledToFit()
-                .frame(height: dynamicTypeSize >= .xxLarge ? 58 : 72)
-                .accessibilityLabel("Municipalidad de San Fernando del Valle de Catamarca")
+            IsologotipoMunicipal().frame(maxWidth: 280)
             Text(title)
                 .font(MunicipalType.bold(32, relativeTo: .largeTitle))
-                .foregroundStyle(MunicipalColors.navy)
+                .foregroundStyle(MunicipalColors.ink)
                 .accessibilityAddTraits(.isHeader)
         }
+    }
+}
+
+struct IsologotipoMunicipal: View {
+    var body: some View {
+        Image("isologotipo_catamarca_blanco", bundle: .main)
+            .resizable().scaledToFit()
+            .accessibilityLabel("Catamarca Capital")
+    }
+}
+
+struct PantallaCargaMunicipal: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            IsologotipoMunicipal().frame(maxWidth: 300)
+            Text("Cargando asistencia…")
+                .font(MunicipalType.roman(16))
+                .foregroundStyle(MunicipalColors.muted)
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(MunicipalColors.background.ignoresSafeArea())
+    }
+}
+
+struct AvisoDeInterfaz: View {
+    let texto: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(MunicipalColors.error).accessibilityHidden(true)
+            Text(texto).font(MunicipalType.roman(16)).foregroundStyle(MunicipalColors.ink)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .municipalGlass(cornerRadius: 12)
+    }
+}
+
+extension View {
+    func transicionDePantalla<Destino: Equatable>(_ destino: Destino) -> some View {
+        modifier(TransicionMunicipal(destino: destino))
+    }
+}
+
+private struct TransicionMunicipal<Destino: Equatable>: ViewModifier {
+    let destino: Destino
+    @Environment(\.accessibilityReduceMotion) private var reducirMovimiento
+    @State private var progreso: Double = 0
+
+    func body(content: Content) -> some View {
+        let duracion = duracionTransicion(reducirMovimiento: reducirMovimiento)
+        let valor = duracion == 0 ? 1 : progreso
+        content
+            .opacity(0.62 + 0.38 * valor)
+            .offset(y: 8 * (1 - valor))
+            .task(id: destino) {
+                guard duracion > 0 else { progreso = 1; return }
+                withTransaction(Transaction(animation: nil)) { progreso = 0 }
+                await esperarCuadroMunicipal()
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: duracion)) { progreso = 1 }
+            }
+    }
+}
+
+@MainActor
+func esperarCuadroMunicipal() async {
+    await withCheckedContinuation { continuacion in
+        EsperaDeCuadro(continuacion).iniciar()
+    }
+}
+
+@MainActor
+private final class EsperaDeCuadro: NSObject {
+    private let continuacion: CheckedContinuation<Void, Never>
+    private var enlace: CADisplayLink?
+    private var cuadros = 0
+
+    init(_ continuacion: CheckedContinuation<Void, Never>) {
+        self.continuacion = continuacion
+    }
+
+    func iniciar() {
+        let enlace = CADisplayLink(target: self, selector: #selector(terminarCuadro))
+        self.enlace = enlace
+        enlace.add(to: .main, forMode: .common)
+    }
+
+    @objc private func terminarCuadro() {
+        cuadros += 1
+        guard cuadros == 2 else { return }
+        enlace?.invalidate()
+        enlace = nil
+        continuacion.resume()
     }
 }
 
 struct MunicipalAction: View {
     let title: String
     var enabled = true
+    var borde = false
     let action: () -> Void
 
     var body: some View {
@@ -255,11 +297,13 @@ struct MunicipalAction: View {
             Text(title)
                 .font(MunicipalType.bold(17))
                 .multilineTextAlignment(.center)
-                .foregroundStyle(enabled ? MunicipalColors.ink : MunicipalColors.muted)
+                .foregroundStyle(enabled && !borde ? MunicipalColors.surface : MunicipalColors.ink)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, minHeight: 52)
-                .background(enabled ? MunicipalColors.action : MunicipalColors.surface, in: Capsule())
+                .background(enabled && !borde ? MunicipalColors.sky : MunicipalColors.surface, in: Capsule())
+                .overlay { Capsule().strokeBorder(MunicipalColors.sky.opacity(borde ? 0.73 : 0)) }
+                .opacity(enabled ? 1 : 0.65)
         }
         .buttonStyle(MunicipalPressStyle())
         .disabled(!enabled)
@@ -285,22 +329,22 @@ struct CountdownRing: View {
     var body: some View {
         HStack(spacing: 12) {
             ZStack {
-                Circle().strokeBorder(MunicipalColors.blue.opacity(0.17), lineWidth: 4)
+                Circle().strokeBorder(MunicipalColors.sky.opacity(0.25), lineWidth: 4)
                 Circle()
                     .trim(from: 0, to: CGFloat(min(max(progress, 0), 1)))
-                    .stroke(MunicipalColors.blue, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .stroke(MunicipalColors.sky, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .padding(2)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: progress)
                 Text(secondsLabel)
                     .font(.custom("HelveticaNeueLTStd-Bd", fixedSize: 17))
                     .monospacedDigit()
-                    .foregroundStyle(MunicipalColors.navy)
+                    .foregroundStyle(MunicipalColors.ink)
             }
             .frame(width: 48, height: 48)
             Text(caption)
                 .font(MunicipalType.roman(14, relativeTo: .subheadline))
-                .foregroundStyle(MunicipalColors.navy)
+                .foregroundStyle(MunicipalColors.ink)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(secondsLabel) \(caption)")
@@ -336,17 +380,17 @@ struct MunicipalSectionBar: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.55)
             }
-            .foregroundStyle(isSelected ? MunicipalColors.blue : MunicipalColors.navy)
+            .foregroundStyle(isSelected ? MunicipalColors.surface : MunicipalColors.muted)
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(MunicipalColors.sky.opacity(isSelected ? 0.23 : 0))
+                    .fill(isSelected ? MunicipalColors.sky : MunicipalColors.surface)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: selected)
+        .animation(reduceMotion ? nil : .easeOut(duration: duracionTransicion(reducirMovimiento: false)), value: selected)
     }
 }

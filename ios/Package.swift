@@ -9,7 +9,7 @@ if ProcessInfo.processInfo.environment["ASISTENCIA_PRUEBAS_LOGICA"] == "1" {
     name: "MunicipalBleLab",
     products: [.library(name: "MunicipalBleLab", targets: ["MunicipalBleLab"])],
     targets: [
-        .target(name: "MunicipalBleLab", path: "MunicipalBleLab/Core", sources: ["SesionAsignada.swift"],
+        .target(name: "MunicipalBleLab", path: "MunicipalBleLab", sources: ["Core/SesionAsignada.swift", "UI/IdentidadVisual.swift"],
                 swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "PruebasIntegracion", dependencies: ["MunicipalBleLab"], path: "PruebasIntegracion",
                     swiftSettings: [.swiftLanguageMode(.v5)])
@@ -31,10 +31,9 @@ if ProcessInfo.processInfo.environment["ASISTENCIA_PRUEBAS_LOGICA"] == "1" {
         .target(
             name: "MunicipalBleLab",
             path: "MunicipalBleLab",
-            exclude: ["Info.plist", "PrivacyInfo.xcprivacy"],
+            exclude: ["Info.plist", "PrivacyInfo.xcprivacy", "IdentidadMunicipal.xcassets"],
             resources: [
                 .process("Fonts"),
-                .copy("isologotipo_catamarca.png"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v5),

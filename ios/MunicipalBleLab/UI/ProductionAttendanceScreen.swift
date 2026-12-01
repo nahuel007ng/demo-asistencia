@@ -6,6 +6,7 @@ import SwiftUI
 public struct ProductionAttendanceScreen: View {
     @StateObject private var model: ProductionAttendanceModel
     @Environment(\.scenePhase) private var scene
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     private let legajo: String?
     private let avisoSesion: String?
 
@@ -22,24 +23,39 @@ public struct ProductionAttendanceScreen: View {
                     if let resultado = model.resultado {
                         PanelResultadoFichada(resultado: resultado)
                     } else {
-                        Text("Fichar asistencia").font(MunicipalType.bold(24)).accessibilityAddTraits(.isHeader)
+                        Text("Fichar asistencia").font(MunicipalType.bold(32, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
                     }
-                    if let legajo { Text("Legajo \(legajo)") }
-                    if let avisoSesion { Text(avisoSesion).foregroundStyle(.red) }
+                    if let legajo { Text("Legajo \(legajo)").font(MunicipalType.roman(16)).foregroundStyle(MunicipalColors.muted) }
+                    if let avisoSesion { AvisoDeInterfaz(texto: avisoSesion) }
                     if model.requiereAjustes { Button("Abrir ajustes de la app") { openAppSettings() } }
-                    if !model.message.isEmpty { Text(model.message) }
-                    if model.listening {
-                        QrScanner(onText: model.qr).frame(height: 300)
-                    } else {
-                        HStack(spacing: 12) {
-                            Button("Entrada") { model.start("entrada") }
-                            Button("Salida") { model.start("salida") }
+                    if !model.message.isEmpty { Text(model.message).font(MunicipalType.roman(16)).foregroundStyle(MunicipalColors.muted) }
+                    Group {
+                        if model.listening {
+                            QrScanner(onText: model.qr).frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 18))
+                                .padding(8)
+                        } else if tamanoLetra >= .xxLarge {
+                            VStack(spacing: 8) { botones }
+                                .padding(14)
+                        } else {
+                            HStack(spacing: 10) { botones }
+                                .padding(14)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(model.busy)
                     }
-                    ForEach(model.records.filter { $0.id != model.identificadorIntento }.prefix(12)) { record in
-                        Text("\(record.action.capitalized) · \(record.state.message)")
+                    .municipalGlass()
+                    .transicionDePantalla(model.listening)
+                    let recientes = model.records.filter { $0.id != model.identificadorIntento }.prefix(12)
+                    if !recientes.isEmpty {
+                        Text("Fichadas recientes").font(MunicipalType.bold(22, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+                        ForEach(recientes) { registro in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(registro.action.capitalized).font(MunicipalType.medium(16))
+                                Text(registro.state.message).font(MunicipalType.roman(14, relativeTo: .subheadline))
+                                    .foregroundStyle(MunicipalColors.muted)
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .municipalGlass(cornerRadius: 18)
+                        }
                     }
                 }
                 .padding(20)
@@ -51,7 +67,7 @@ public struct ProductionAttendanceScreen: View {
             }
         }
         .background { MunicipalBackdrop().ignoresSafeArea() }
-        .tint(MunicipalColors.blue)
+        .tint(MunicipalColors.sky)
         .anunciarResultadoFichada(model.resultado)
         .task(id: scene == .active) {
             guard scene == .active else { return }
@@ -59,6 +75,12 @@ public struct ProductionAttendanceScreen: View {
         }
         .onChange(of: scene) { phase in if phase != .active { model.cancelAttempt() } }
         .onDisappear { model.cancelAttempt() }
+    }
+
+    @ViewBuilder
+    private var botones: some View {
+        MunicipalAction(title: "Entrada", enabled: !model.busy) { model.start("entrada") }
+        MunicipalAction(title: "Salida", enabled: !model.busy, borde: true) { model.start("salida") }
     }
 }
 

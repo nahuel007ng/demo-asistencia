@@ -1,0 +1,29 @@
+import XCTest
+@testable import MunicipalBleLab
+
+final class IdentidadVisualTests: XCTestCase {
+    func testPaletaInstitucionalConContrasteParaTextoYAcciones() {
+        XCTAssertEqual(PaletaOscura.fondo, 0x002454)
+        XCTAssertEqual(PaletaOscura.superficie, 0x001A3D)
+        let pares = [(PaletaOscura.texto, PaletaOscura.fondo), (PaletaOscura.secundario, PaletaOscura.superficie),
+                     (PaletaOscura.superficie, PaletaOscura.primario), (PaletaOscura.superficie, PaletaOscura.acento),
+                     (PaletaOscura.texto, PaletaOscura.confirmacion), (PaletaOscura.texto, PaletaOscura.error)]
+        XCTAssertTrue(pares.allSatisfy { contrasteSrgb($0.0, $0.1) >= 4.5 })
+    }
+
+    func testArranqueEsperaSoloLaLecturaLocal() {
+        XCTAssertEqual(rutaDeInicio(lecturaLista: false, destino: .fichada), .carga)
+        XCTAssertEqual(rutaDeInicio(lecturaLista: true, destino: .fichada), .fichada)
+        XCTAssertEqual(rutaDeInicio(lecturaLista: true, destino: .error), .error)
+    }
+
+    func testLaPreferenciaDeMovimientoCambiaLaDuracion() {
+        XCTAssertEqual(duracionTransicion(reducirMovimiento: false), 0.2)
+        XCTAssertEqual(duracionTransicion(reducirMovimiento: true), 0)
+    }
+
+    func testElEstadoPendienteUsaNaranjaYLaRevisionUsaCeleste() {
+        XCTAssertEqual(colorResultado(.pendiente), PaletaOscura.acento)
+        XCTAssertEqual(colorResultado(.aviso), PaletaOscura.primario)
+    }
+}

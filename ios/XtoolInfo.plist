@@ -22,6 +22,8 @@
 	<string>BLE Lab usa la ubicación mientras la app está abierta para detectar balizas iBeacon y medir si iOS entrega los códigos rotativos. No se guarda la posición.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

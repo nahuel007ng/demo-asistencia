@@ -30,11 +30,13 @@
 		F10000000000000000000035 = {isa = PBXBuildFile; fileRef = FF0000000000000000000035; };
 		F10000000000000000000036 = {isa = PBXBuildFile; fileRef = FF0000000000000000000036; };
 		F10000000000000000000037 = {isa = PBXBuildFile; fileRef = FF0000000000000000000037; };
+		F10000000000000000000038 = {isa = PBXBuildFile; fileRef = FF0000000000000000000038; };
+		F10000000000000000000039 = {isa = PBXBuildFile; fileRef = FF0000000000000000000039; };
 		F10000000000000000000014 /* MunicipalChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000014 /* MunicipalChrome.swift */; };
 		F10000000000000000000021 /* helvetica_neue_roman.otf in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000021 /* helvetica_neue_roman.otf */; };
 		F10000000000000000000022 /* helvetica_neue_medium.otf in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000022 /* helvetica_neue_medium.otf */; };
 		F10000000000000000000023 /* helvetica_neue_bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000023 /* helvetica_neue_bold.otf */; };
-		F10000000000000000000030 /* isologotipo_catamarca.png in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000030 /* isologotipo_catamarca.png */; };
+		F10000000000000000000030 = {isa = PBXBuildFile; fileRef = FF0000000000000000000030; };
 		F1000000000000000000000E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FF000000000000000000000E /* PrivacyInfo.xcprivacy */; };
 		F10000000000000000000010 /* LabCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000010 /* LabCoreTests.swift */; };
 		F100000000000000000000C1 /* CoreLocation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FF00000000000000000000C1 /* CoreLocation.framework */; };
@@ -76,11 +78,13 @@
 		FF0000000000000000000035 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SesionAsignada.swift; sourceTree = "<group>"; };
 		FF0000000000000000000036 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantallaIntegracion.swift; sourceTree = "<group>"; };
 		FF0000000000000000000037 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PruebasIntegracion/SesionAsignadaTests.swift; sourceTree = SOURCE_ROOT; };
+		FF0000000000000000000038 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentidadVisual.swift; sourceTree = "<group>"; };
+		FF0000000000000000000039 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PruebasIntegracion/IdentidadVisualTests.swift; sourceTree = SOURCE_ROOT; };
 		FF0000000000000000000014 /* MunicipalChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MunicipalChrome.swift; sourceTree = "<group>"; };
 		FF0000000000000000000021 /* helvetica_neue_roman.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "helvetica_neue_roman.otf"; sourceTree = "<group>"; };
 		FF0000000000000000000022 /* helvetica_neue_medium.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "helvetica_neue_medium.otf"; sourceTree = "<group>"; };
 		FF0000000000000000000023 /* helvetica_neue_bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "helvetica_neue_bold.otf"; sourceTree = "<group>"; };
-		FF0000000000000000000030 /* isologotipo_catamarca.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = isologotipo_catamarca.png; sourceTree = "<group>"; };
+		FF0000000000000000000030 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = IdentidadMunicipal.xcassets; sourceTree = "<group>"; };
 		FF000000000000000000000E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		FF000000000000000000000F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FF0000000000000000000010 /* LabCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabCoreTests.swift; sourceTree = "<group>"; };
@@ -132,7 +136,7 @@
 				EE0000000000000000000006 /* UI */,
 				FF000000000000000000000F /* Info.plist */,
 				FF000000000000000000000E /* PrivacyInfo.xcprivacy */,
-				FF0000000000000000000030 /* isologotipo_catamarca.png */,
+				FF0000000000000000000030,
 				EE000000000000000000000A /* Fonts */,
 			);
 			path = MunicipalBleLab;
@@ -183,6 +187,7 @@
 				FF0000000000000000000033 /* ProductionAttendanceScreen.swift */,
 				FF0000000000000000000034 /* ResultadoFichada.swift */,
 				FF0000000000000000000036,
+				FF0000000000000000000038,
 				FF0000000000000000000014 /* MunicipalChrome.swift */,
 			);
 			path = UI;
@@ -203,6 +208,7 @@
 			children = (
 				FF0000000000000000000010 /* LabCoreTests.swift */,
 				FF0000000000000000000037,
+				FF0000000000000000000039,
 			);
 			path = MunicipalBleLabTests;
 			sourceTree = "<group>";
@@ -310,7 +316,7 @@
 				F10000000000000000000021 /* helvetica_neue_roman.otf in Resources */,
 				F10000000000000000000022 /* helvetica_neue_medium.otf in Resources */,
 				F10000000000000000000023 /* helvetica_neue_bold.otf in Resources */,
-				F10000000000000000000030 /* isologotipo_catamarca.png in Resources */,
+				F10000000000000000000030,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -343,6 +349,7 @@
 				F10000000000000000000033 /* ProductionAttendanceScreen.swift in Sources */,
 				F10000000000000000000034 /* ResultadoFichada.swift in Sources */,
 				F10000000000000000000036,
+				F10000000000000000000038,
 				F10000000000000000000014 /* MunicipalChrome.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -353,6 +360,7 @@
 			files = (
 				F10000000000000000000010 /* LabCoreTests.swift in Sources */,
 				F10000000000000000000037,
+				F10000000000000000000039,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

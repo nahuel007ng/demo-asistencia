@@ -1,9 +1,5 @@
 import Foundation
 
-enum TonoResultado: Equatable {
-    case confirmacion, observacion, aviso, error
-}
-
 struct ResultadoFichada: Equatable {
     let titulo: String
     let tono: TonoResultado
@@ -49,6 +45,6 @@ struct ResultadoFichada: Equatable {
     }
 
     private static var pendiente: Self {
-        Self(titulo: "Pendiente de sincronización", tono: .aviso, detalle: "La app guardó la fichada para enviarla.")
+        Self(titulo: "Pendiente de sincronización", tono: .pendiente, detalle: "La app guardó la fichada para enviarla.")
     }
 }

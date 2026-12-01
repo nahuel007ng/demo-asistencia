@@ -1,0 +1,45 @@
+import Foundation
+
+enum PaletaOscura {
+    static let fondo = 0x002454
+    static let superficie = 0x001A3D
+    static let texto = 0xFFFFFF
+    static let secundario = 0xD1D5DB
+    static let institucional = 0x0F4C94
+    static let primario = 0x45B5DB
+    static let acento = 0xF0901B
+    static let confirmacion = 0x45803B
+    static let error = 0xDC2626
+}
+
+enum RutaInicial: Equatable { case carga, enrolamiento, fichada, laboratorio, error }
+
+enum TonoResultado: Equatable { case confirmacion, observacion, pendiente, aviso, error }
+
+func rutaDeInicio(lecturaLista: Bool, destino: RutaInicial) -> RutaInicial {
+    lecturaLista ? destino : .carga
+}
+
+func duracionTransicion(reducirMovimiento: Bool) -> Double { reducirMovimiento ? 0 : 0.2 }
+
+func colorResultado(_ tono: TonoResultado) -> Int {
+    switch tono {
+    case .confirmacion: return PaletaOscura.confirmacion
+    case .error: return PaletaOscura.error
+    case .observacion, .pendiente: return PaletaOscura.acento
+    case .aviso: return PaletaOscura.primario
+    }
+}
+
+func contrasteSrgb(_ primero: Int, _ segundo: Int) -> Double {
+    func luminancia(_ color: Int) -> Double {
+        func canal(_ desplazamiento: Int) -> Double {
+            let valor = Double((color >> desplazamiento) & 255) / 255
+            return valor <= 0.04045 ? valor / 12.92 : pow((valor + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * canal(16) + 0.7152 * canal(8) + 0.0722 * canal(0)
+    }
+    let primera = luminancia(primero)
+    let segunda = luminancia(segundo)
+    return (max(primera, segunda) + 0.05) / (min(primera, segunda) + 0.05)
+}

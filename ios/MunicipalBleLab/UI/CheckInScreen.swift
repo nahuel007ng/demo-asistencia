@@ -72,7 +72,7 @@ struct CheckInScreen: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(CheckInCopy.listening)
                 .font(MunicipalType.medium(17, relativeTo: .headline))
-                .foregroundStyle(MunicipalColors.navy)
+                .foregroundStyle(MunicipalColors.ink)
                 .accessibilityAddTraits(.isHeader)
             statusLine(systemImage: "viewfinder", title: "QR leído", seen: check.qrText != nil)
             statusLine(systemImage: "dot.radiowaves.left.and.right", title: "Baliza oída", seen: check.bleIdentifier != nil)
@@ -115,11 +115,11 @@ struct CheckInScreen: View {
                         }
                         Text("BLE \(formatBle(check.bleIdentifier)) · ventana \(check.step.map(String.init) ?? "—")")
                             .font(MunicipalType.roman(15))
-                            .foregroundStyle(MunicipalColors.navy)
+                            .foregroundStyle(MunicipalColors.ink)
                     } else {
                         Text("Acercá el teléfono al kiosco y apuntá al QR.")
                             .font(MunicipalType.medium(17))
-                            .foregroundStyle(MunicipalColors.navy)
+                            .foregroundStyle(MunicipalColors.ink)
                     }
                 }
                 .padding(16)
@@ -140,7 +140,7 @@ struct CheckInScreen: View {
     }
 
     private func statusLine(systemImage: String, title: String, seen: Bool) -> some View {
-        let tint = seen ? MunicipalColors.teal : MunicipalColors.navy
+        let tint = seen ? MunicipalColors.sky : MunicipalColors.muted
         return HStack(spacing: 8) {
             Image(systemName: systemImage)
                 .frame(width: 18)

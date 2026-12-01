@@ -15,35 +15,13 @@ struct PantallaIntegracion: View {
 
     var body: some View {
         Group {
-            if let fichadas = modelo.fichadas {
+            if ruta == .carga {
+                PantallaCargaMunicipal()
+            } else if let fichadas = modelo.fichadas {
                 ProductionAttendanceScreen(service: fichadas, legajo: modelo.legajo, avisoSesion: modelo.aviso)
+                    .transicionDePantalla(ruta)
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("Enrolar teléfono").font(MunicipalType.bold(28)).accessibilityAddTraits(.isHeader)
-                        if let aviso = modelo.aviso { Text(aviso).foregroundStyle(.red) }
-                        if modelo.mostrarFormulario {
-                            TextField("Legajo", text: $legajo).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
-                            SecureField("Código de enrolamiento", text: $codigo)
-                                .textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
-                            Button(modelo.ocupado ? "Enrolando…" : "Enrolar teléfono") {
-                                let codigoIngresado = codigo
-                                codigo = ""
-                                modelo.enrolar(legajo: legajo, codigo: codigoIngresado)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .disabled(modelo.ocupado || legajo.trimmingCharacters(in: .whitespaces).isEmpty || codigo.isEmpty)
-                        } else if modelo.altaSinConfirmar {
-                            Button("Preparar reintento") { confirmarReintento = true }.disabled(modelo.ocupado)
-                        } else if modelo.ocupado {
-                            ProgressView("Abriendo la instalación…")
-                        }
-                    }
-                    .padding(24)
-                    .frame(maxWidth: 680, alignment: .leading)
-                }
-                .background { MunicipalBackdrop().ignoresSafeArea() }
-                .tint(MunicipalColors.blue)
+                formulario.transicionDePantalla(ruta)
             }
         }
         .alert("Confirmá la revisión del alta", isPresented: $confirmarReintento) {
@@ -52,7 +30,10 @@ struct PantallaIntegracion: View {
         } message: {
             Text("Si el responsable confirmó que podés volver a enrolar el teléfono, tocá Continuar.")
         }
-        .task { await modelo.abrir() }
+        .task {
+            if !modelo.lecturaLista { await esperarCuadroMunicipal() }
+            if !Task.isCancelled { await modelo.abrir() }
+        }
         .task(id: fase == .active && modelo.fichadas != nil) {
             guard fase == .active, modelo.fichadas != nil else { return }
             await modelo.actualizarPerfil()
@@ -60,6 +41,54 @@ struct PantallaIntegracion: View {
                 await modelo.actualizarAviso()
                 do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
             }
+        }
+    }
+
+    private var ruta: RutaInicial {
+        let destino: RutaInicial = modelo.fichadas != nil ? .fichada : .enrolamiento
+        return rutaDeInicio(lecturaLista: modelo.lecturaLista, destino: destino)
+    }
+
+    private var formulario: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Enrolar teléfono").font(MunicipalType.bold(32, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
+                if let aviso = modelo.aviso { AvisoDeInterfaz(texto: aviso) }
+                if modelo.mostrarFormulario {
+                    VStack(alignment: .leading, spacing: 12) {
+                        campo("Legajo") {
+                            TextField("Legajo", text: $legajo).keyboardType(.numberPad)
+                        }
+                        campo("Código de enrolamiento") {
+                            SecureField("Código de enrolamiento", text: $codigo)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        }
+                        MunicipalAction(title: modelo.ocupado ? "Enrolando…" : "Enrolar teléfono",
+                            enabled: !modelo.ocupado && !legajo.trimmingCharacters(in: .whitespaces).isEmpty && !codigo.isEmpty) {
+                            let codigoIngresado = codigo
+                            codigo = ""
+                            modelo.enrolar(legajo: legajo, codigo: codigoIngresado)
+                        }
+                    }
+                    .padding(16)
+                    .municipalGlass()
+                } else if modelo.altaSinConfirmar {
+                    MunicipalAction(title: "Preparar reintento", enabled: !modelo.ocupado) { confirmarReintento = true }
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: 460, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .background { MunicipalBackdrop().ignoresSafeArea() }
+    }
+
+    private func campo<Control: View>(_ etiqueta: String, @ViewBuilder control: () -> Control) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(etiqueta).font(MunicipalType.medium(15)).accessibilityHidden(true)
+            control().font(MunicipalType.roman(16)).textFieldStyle(.plain)
+                .padding(12).frame(minHeight: 48)
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(MunicipalColors.muted) }
         }
     }
 }
@@ -72,6 +101,7 @@ private final class ModeloIntegracion: ObservableObject {
     @Published private(set) var ocupado = true
     @Published private(set) var mostrarFormulario = false
     @Published private(set) var altaSinConfirmar = false
+    @Published private(set) var lecturaLista = false
     private let integracion: IntegracionIOS?
 
     init(origen: String) {
@@ -80,7 +110,10 @@ private final class ModeloIntegracion: ObservableObject {
     }
 
     func abrir() async {
-        defer { ocupado = false }
+        defer {
+            ocupado = false
+            lecturaLista = true
+        }
         guard let integracion else {
             aviso = "Falta configurar una URL de pruebas válida."
             return

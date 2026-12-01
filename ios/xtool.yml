@@ -4,3 +4,4 @@ product: MunicipalBleLab
 infoPath: XtoolInfo.plist
 resources:
   - MunicipalBleLab/PrivacyInfo.xcprivacy
+  - MunicipalBleLab/IdentidadMunicipal.xcassets/isologotipo_catamarca_blanco.imageset/isologotipo_catamarca_blanco@2x.png

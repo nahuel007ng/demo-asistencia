@@ -20,11 +20,12 @@ struct LabScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .transicionDePantalla(tab)
             MunicipalSectionBar(selected: tab) { tab = $0 }
         }
         .background { MunicipalBackdrop().ignoresSafeArea() }
         .foregroundStyle(MunicipalColors.ink)
-        .tint(MunicipalColors.blue)
+        .tint(MunicipalColors.sky)
         .onChange(of: scenePhase, perform: { phase in
             lab.sceneIsActive(phase == .active)
         })
@@ -204,8 +205,8 @@ struct LabScreen: View {
                     Button(label) { onSelect(value) }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(value == selected ? MunicipalColors.blue : MunicipalColors.surface)
-                        .foregroundColor(value == selected ? Color.white : MunicipalColors.ink)
+                        .background(value == selected ? MunicipalColors.sky : MunicipalColors.surface)
+                        .foregroundColor(value == selected ? MunicipalColors.surface : MunicipalColors.ink)
                         .cornerRadius(8)
                         .disabled(lab.state.receiverDesired)
                 }
