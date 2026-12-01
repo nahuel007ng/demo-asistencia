@@ -88,7 +88,7 @@ private fun ListeningPane(state: LabUiState, viewModel: LabViewModel, modifier: 
 @Composable
 private fun CameraPane(onText: (String) -> Unit, modifier: Modifier) {
     val shape = RoundedCornerShape(24.dp)
-    Box(modifier.clip(shape).background(MunicipalColors.navy).border(1.dp, Color.White.copy(alpha = 0.42f), shape)) {
+    Box(modifier.clip(shape).background(MunicipalColors.surface).border(1.dp, Color.White.copy(alpha = 0.42f), shape)) {
         QrCamera(onText = onText, modifier = Modifier.matchParentSize())
         ViewfinderFrame(Modifier.matchParentSize())
     }
@@ -103,7 +103,7 @@ private fun ListeningStatus(state: LabUiState, modifier: Modifier) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 CheckInCopy.LISTENING,
-                color = MunicipalColors.navy,
+                color = MunicipalColors.ink,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )
@@ -159,7 +159,7 @@ private fun ResultPane(
                     if (!accepted) {
                         Text(
                             "Acercá el teléfono al kiosco y apuntá al QR.",
-                            color = MunicipalColors.navy,
+                            color = MunicipalColors.ink,
                             style = MaterialTheme.typography.titleMedium,
                         )
                     } else {
@@ -168,7 +168,7 @@ private fun ResultPane(
                         }
                         Text(
                             "BLE ${formatCode(check.bleIdentifier)} · ventana ${check.step ?: "—"}",
-                            color = MunicipalColors.navy,
+                            color = MunicipalColors.ink,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -183,7 +183,7 @@ private fun ResultPane(
 
 @Composable
 private fun StatusLine(icon: Int, label: String, seen: Boolean) {
-    val tint = if (seen) MunicipalColors.teal else MunicipalColors.navy
+    val tint = if (seen) MunicipalColors.sky else MunicipalColors.muted
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Text(

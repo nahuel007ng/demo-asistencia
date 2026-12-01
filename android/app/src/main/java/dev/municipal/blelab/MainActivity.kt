@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import dev.municipal.blelab.production.ProductionAttendanceScreen
 import dev.municipal.blelab.production.ProductionKioskScreen
 import dev.municipal.blelab.production.PantallaIntegracion
@@ -27,6 +29,10 @@ import dev.municipal.blelab.service.LabSessionService
 import dev.municipal.blelab.ui.LabApp
 import dev.municipal.blelab.ui.LabViewModel
 import dev.municipal.blelab.ui.MunicipalTheme
+import dev.municipal.blelab.ui.MunicipalColors
+import dev.municipal.blelab.ui.ProvideMunicipalAccessibility
+import dev.municipal.blelab.ui.InicioLocalMunicipal
+import dev.municipal.blelab.ui.RutaInicial
 
 class MainActivity : ComponentActivity() {
     private val viewModel: LabViewModel by viewModels()
@@ -55,37 +61,47 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        enableEdgeToEdge()
+        val barras = SystemBarStyle.dark(MunicipalColors.background.toArgb())
+        enableEdgeToEdge(statusBarStyle = barras, navigationBarStyle = barras)
         setContent {
-            if (BuildConfig.INTEGRACION_ASISTENCIA) {
+            ProvideMunicipalAccessibility {
                 MunicipalTheme {
                     val modificador = Modifier.fillMaxSize().safeDrawingPadding()
-                    val integracion = deployment.integracion
-                    if (integracion == null) Text("Falta configurar la URL de pruebas.", modificador)
-                    else PantallaIntegracion(integracion, modificador)
-                }
-                return@setContent
-            }
-            if (deployment.productionMode) {
-                MunicipalTheme {
-                    val modifier = Modifier.fillMaxSize().safeDrawingPadding()
-                    val kiosk = deployment.productionKiosk
-                    val agent = deployment.productionAgent
                     when {
-                        kiosk != null && agent == null -> ProductionKioskScreen(kiosk, modifier)
-                        agent != null && kiosk == null -> ProductionAttendanceScreen(agent, modifier)
-                        else -> Text("Falta configurar el rol de esta instalación.", modifier)
+                        BuildConfig.INTEGRACION_ASISTENCIA -> {
+                            val integracion = deployment.integracion
+                            if (integracion == null) InicioLocalMunicipal(RutaInicial.ERROR) {
+                                Text("Falta configurar la URL de pruebas.", modificador)
+                            } else PantallaIntegracion(integracion, modificador)
+                        }
+                        deployment.productionMode -> {
+                            val kiosco = deployment.productionKiosk
+                            val agente = deployment.productionAgent
+                            val destino = when {
+                                kiosco != null && agente == null -> RutaInicial.KIOSCO
+                                agente != null && kiosco == null -> RutaInicial.FICHADA
+                                else -> RutaInicial.ERROR
+                            }
+                            InicioLocalMunicipal(destino) {
+                                when (destino) {
+                                    RutaInicial.KIOSCO -> ProductionKioskScreen(checkNotNull(kiosco), modificador)
+                                    RutaInicial.FICHADA -> ProductionAttendanceScreen(checkNotNull(agente), modificador)
+                                    else -> Text("Falta configurar el rol de esta instalación.", modificador)
+                                }
+                            }
+                        }
+                        else -> InicioLocalMunicipal(RutaInicial.LABORATORIO) {
+                            LabApp(
+                                viewModel = viewModel,
+                                onRequestPermissions = { nombres -> permissionLauncher.launch(nombres.toTypedArray()) },
+                                onExport = { shareExport() },
+                                onOpenBluetoothSettings = { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                                onOpenLocationSettings = { startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+                            )
+                        }
                     }
                 }
-                return@setContent
             }
-            LabApp(
-                viewModel = viewModel,
-                onRequestPermissions = { names -> permissionLauncher.launch(names.toTypedArray()) },
-                onExport = { shareExport() },
-                onOpenBluetoothSettings = { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) },
-                onOpenLocationSettings = { startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
-            )
         }
     }
 

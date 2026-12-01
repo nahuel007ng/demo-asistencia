@@ -5,13 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,15 +21,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.municipal.blelab.BuildConfig
 import dev.municipal.blelab.ui.MunicipalColors
+import dev.municipal.blelab.ui.AvisoDeInterfaz
+import dev.municipal.blelab.ui.ColumnaMunicipal
+import dev.municipal.blelab.ui.MunicipalGlass
+import dev.municipal.blelab.ui.PantallaCargaMunicipal
+import dev.municipal.blelab.ui.RutaInicial
+import dev.municipal.blelab.ui.TransicionDePantalla
+import dev.municipal.blelab.ui.rutaDeInicio
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -38,29 +48,53 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun PantallaIntegracion(integracion: IntegracionAndroid, modificador: Modifier) {
-    var rol by remember(integracion) { mutableStateOf(integracion.rol()) }
+    var rol by rememberSaveable(integracion) { mutableStateOf<RolDePruebas?>(null) }
+    var lecturaLista by rememberSaveable(integracion) { mutableStateOf(false) }
     var aviso by remember { mutableStateOf<String?>(null) }
     var guardando by remember { mutableStateOf(false) }
     val corrutinas = rememberCoroutineScope()
-    when (rol) {
-        RolDePruebas.AGENTE -> PantallaAgenteIntegrado(integracion, modificador)
-        RolDePruebas.KIOSCO -> PantallaKioscoIntegrado(integracion, modificador)
-        null -> FormularioIntegracion("Asistencia · Pruebas", modificador, aviso) {
-            Text("Elegí el rol de este equipo.")
-            for ((opcion, etiqueta) in listOf(RolDePruebas.AGENTE to "Agente", RolDePruebas.KIOSCO to "Kiosco")) {
-                Button(enabled = !guardando, onClick = {
-                    guardando = true
-                    corrutinas.launch {
-                        try {
-                            withContext(Dispatchers.IO) { integracion.elegirRol(opcion) }
-                            rol = opcion
-                        } catch (cancelacion: CancellationException) {
-                            throw cancelacion
-                        } catch (_: Exception) {
-                            aviso = "No se pudo guardar el rol. Volvé a intentar."
-                        } finally { guardando = false }
-                    }
-                }) { Text(etiqueta) }
+    LaunchedEffect(integracion) {
+        if (!lecturaLista) {
+            try {
+                rol = withContext(Dispatchers.IO) { integracion.rol() }
+            } catch (cancelacion: CancellationException) {
+                throw cancelacion
+            } catch (_: Exception) {
+                aviso = "No se pudo leer el rol de la instalación."
+            }
+            withFrameNanos { }
+            withFrameNanos { }
+            lecturaLista = true
+        }
+    }
+    val destino = when (rol) {
+        RolDePruebas.AGENTE -> RutaInicial.ENROLAMIENTO
+        RolDePruebas.KIOSCO -> RutaInicial.KIOSCO
+        null -> RutaInicial.ROLES
+    }
+    val ruta = rutaDeInicio(lecturaLista, destino)
+    when (ruta) {
+        RutaInicial.CARGA -> PantallaCargaMunicipal(modificador)
+        RutaInicial.ENROLAMIENTO -> PantallaAgenteIntegrado(integracion, modificador)
+        RutaInicial.KIOSCO -> PantallaKioscoIntegrado(integracion, modificador)
+        else -> TransicionDePantalla(ruta) {
+            FormularioIntegracion("Asistencia · Pruebas", modificador, aviso) {
+                Text("Elegí el rol de este equipo.", color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge)
+                for ((opcion, etiqueta) in listOf(RolDePruebas.AGENTE to "Agente", RolDePruebas.KIOSCO to "Kiosco")) {
+                    Button(enabled = !guardando, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                        guardando = true
+                        corrutinas.launch {
+                            try {
+                                withContext(Dispatchers.IO) { integracion.elegirRol(opcion) }
+                                rol = opcion
+                            } catch (cancelacion: CancellationException) {
+                                throw cancelacion
+                            } catch (_: Exception) {
+                                aviso = "No se pudo guardar el rol. Volvé a intentar."
+                            } finally { guardando = false }
+                        }
+                    }) { Text(etiqueta) }
+                }
             }
         }
     }
@@ -111,7 +145,13 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
         val avisoSesion = if (estado?.requiereRecuperacion == true) {
             "La sesión requiere recuperación. Contactá al responsable. Las fichadas pendientes siguen guardadas."
         } else aviso
-        ProductionAttendanceScreen(servicio, modificador, perfil ?: identidad.legajo, avisoSesion)
+        TransicionDePantalla(RutaInicial.FICHADA) {
+            ProductionAttendanceScreen(servicio, modificador, perfil ?: identidad.legajo, avisoSesion)
+        }
+        return
+    }
+    if (estado == null && consultando) {
+        PantallaCargaMunicipal(modificador)
         return
     }
     val altaSinConfirmar = estado?.altaSinConfirmar == true
@@ -142,33 +182,36 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
             },
         )
     }
-    FormularioIntegracion("Enrolar teléfono", modificador,
-        aviso ?: if (altaSinConfirmar) ErrorAsistencia("alta_sin_confirmacion").mensaje else null) {
-        if (estado == null) {
-            if (consultando) Text("Abriendo la instalación…")
-        } else if (altaSinConfirmar) {
-            Button(enabled = !consultando, onClick = { confirmarReintento = true }) { Text("Preparar reintento") }
-        } else {
-            CampoIntegracion("Legajo", legajo, { legajo = it }, teclado = KeyboardType.Number)
-            CampoIntegracion("Código de enrolamiento", codigo, { codigo = it }, confidencial = true)
-            Button(enabled = !consultando && legajo.isNotBlank() && codigo.isNotBlank(), onClick = {
-                consultando = true
-                aviso = null
-                val codigoIngresado = codigo
-                codigo = ""
-                corrutinas.launch {
-                    try {
-                        withContext(Dispatchers.IO) { integracion.sesion.enrolar(legajo, codigoIngresado) }
-                    } catch (cancelacion: CancellationException) {
-                        throw cancelacion
-                    } catch (fallo: Exception) {
-                        aviso = (fallo as? ErrorAsistencia ?: ErrorAsistencia("servicio_no_disponible")).mensaje
-                    } finally {
-                        leerEstado()
-                        consultando = false
+    TransicionDePantalla(RutaInicial.ENROLAMIENTO) {
+        FormularioIntegracion("Enrolar teléfono", modificador,
+            aviso ?: if (altaSinConfirmar) ErrorAsistencia("alta_sin_confirmacion").mensaje else null) {
+            if (estado == null) {
+                if (consultando) Text("Abriendo la instalación…")
+            } else if (altaSinConfirmar) {
+                Button(enabled = !consultando, onClick = { confirmarReintento = true }) { Text("Preparar reintento") }
+            } else {
+                CampoIntegracion("Legajo", legajo, { legajo = it }, teclado = KeyboardType.Number)
+                CampoIntegracion("Código de enrolamiento", codigo, { codigo = it }, confidencial = true)
+                Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    enabled = !consultando && legajo.isNotBlank() && codigo.isNotBlank(), onClick = {
+                    consultando = true
+                    aviso = null
+                    val codigoIngresado = codigo
+                    codigo = ""
+                    corrutinas.launch {
+                        try {
+                            withContext(Dispatchers.IO) { integracion.sesion.enrolar(legajo, codigoIngresado) }
+                        } catch (cancelacion: CancellationException) {
+                            throw cancelacion
+                        } catch (fallo: Exception) {
+                            aviso = (fallo as? ErrorAsistencia ?: ErrorAsistencia("servicio_no_disponible")).mensaje
+                        } finally {
+                            leerEstado()
+                            consultando = false
+                        }
                     }
-                }
-            }) { Text(if (consultando) "Enrolando…" else "Enrolar teléfono") }
+                }) { Text(if (consultando) "Enrolando…" else "Enrolar teléfono") }
+            }
         }
     }
 }
@@ -190,24 +233,27 @@ private fun PantallaKioscoIntegrado(integracion: IntegracionAndroid, modificador
     }
     val cargadas = provisiones
     if (cargadas == null) {
-        FormularioIntegracion("Kiosco de pruebas", modificador, averia) { if (averia == null) Text("Abriendo el kiosco…") }
+        if (averia == null) PantallaCargaMunicipal(modificador)
+        else FormularioIntegracion("Kiosco de pruebas", modificador, averia) { }
         return
     }
     if (cargadas.isEmpty() || editando) {
-        FormularioClaves(cargadas.firstOrNull()?.kiosco, modificador, { editando = false }) { provision, alTerminar ->
-            corrutinas.launch {
-                val nuevas = cargadas + provision
-                try {
-                    withContext(Dispatchers.IO) { integracion.guardarKiosco(nuevas) }
-                    provisiones = nuevas
-                    editando = false
-                    alTerminar(null)
-                } catch (cancelacion: CancellationException) {
-                    throw cancelacion
-                } catch (_: IllegalArgumentException) {
-                    alTerminar("Ya existe una clave con ese ID o esa ventana.")
-                } catch (_: Exception) {
-                    alTerminar("No se pudo guardar la clave. Volvé a intentar.")
+        TransicionDePantalla(RutaInicial.CONFIGURACION_KIOSCO) {
+            FormularioClaves(cargadas.firstOrNull()?.kiosco, modificador, { editando = false }) { provision, alTerminar ->
+                corrutinas.launch {
+                    val nuevas = cargadas + provision
+                    try {
+                        withContext(Dispatchers.IO) { integracion.guardarKiosco(nuevas) }
+                        provisiones = nuevas
+                        editando = false
+                        alTerminar(null)
+                    } catch (cancelacion: CancellationException) {
+                        throw cancelacion
+                    } catch (_: IllegalArgumentException) {
+                        alTerminar("Ya existe una clave con ese ID o esa ventana.")
+                    } catch (_: Exception) {
+                        alTerminar("No se pudo guardar la clave. Volvé a intentar.")
+                    }
                 }
             }
         }
@@ -246,7 +292,9 @@ private fun PantallaKioscoIntegrado(integracion: IntegracionAndroid, modificador
         ProductionKiosk(cargadas.first().kiosco, { if (compatible) reloj.hora(SystemClock.elapsedRealtime()) else null },
             claves::paraVentana)
     }
-    ProductionKioskScreen(kiosco, modificador, gestionarClaves = { editando = true }, avisoConexion = averia)
+    TransicionDePantalla(RutaInicial.KIOSCO) {
+        ProductionKioskScreen(kiosco, modificador, gestionarClaves = { editando = true }, avisoConexion = averia)
+    }
 }
 
 @Composable
@@ -264,7 +312,7 @@ private fun FormularioClaves(kioscoGuardado: String?, modificador: Modifier, can
         CampoIntegracion("ID de clave", clave, { clave = it })
         CampoIntegracion("Ventana inicial", desde, { desde = it }, teclado = KeyboardType.Number)
         CampoIntegracion("Secreto hexadecimal", secreto, { secreto = it }, confidencial = true)
-        Button(enabled = !guardando, onClick = {
+        Button(enabled = !guardando, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
             val provision = try {
                 ProvisionKiosco(kiosco.trim(), clave.trim(), desde.trim().toLong(), secreto.trim())
             } catch (_: IllegalArgumentException) {
@@ -279,16 +327,19 @@ private fun FormularioClaves(kioscoGuardado: String?, modificador: Modifier, can
                 guardando = false
             }
         }) { Text("Guardar clave") }
-        if (kioscoGuardado != null) Button(enabled = !guardando, onClick = cancelar) { Text("Volver al kiosco") }
+        if (kioscoGuardado != null) OutlinedButton(enabled = !guardando, onClick = cancelar,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Volver al kiosco") }
     }
 }
 
 @Composable
 private fun FormularioIntegracion(titulo: String, modificador: Modifier, aviso: String?, contenido: @Composable () -> Unit) {
-    Column(modificador.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(titulo, style = MaterialTheme.typography.headlineMedium)
-        if (aviso != null) Text(aviso, color = MunicipalColors.error)
-        contenido()
+    ColumnaMunicipal(modificador, ancho = 460) {
+        Text(titulo, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        if (aviso != null) AvisoDeInterfaz(aviso, Modifier.fillMaxWidth())
+        MunicipalGlass(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { contenido() }
+        }
     }
 }
 
@@ -297,7 +348,7 @@ private fun CampoIntegracion(etiqueta: String, valor: String, cambiar: (String) 
     confidencial: Boolean = false, teclado: KeyboardType = KeyboardType.Text,
 ) {
     OutlinedTextField(value = valor, onValueChange = { cambiar(it.take(128)) }, label = { Text(etiqueta) },
-        modifier = Modifier.fillMaxWidth(), singleLine = true,
+        modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge,
         keyboardOptions = KeyboardOptions(keyboardType = if (confidencial) KeyboardType.Password else teclado),
         visualTransformation = if (confidencial) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
     )

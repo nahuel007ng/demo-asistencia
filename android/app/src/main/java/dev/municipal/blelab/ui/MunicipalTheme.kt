@@ -1,6 +1,9 @@
 package dev.municipal.blelab.ui
 
 import android.app.Activity
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,12 +39,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,17 +78,17 @@ import androidx.core.view.WindowCompat
 import dev.municipal.blelab.R
 
 object MunicipalColors {
-    val background = Color.White
-    val surface = Color(0xFFF9FAFB)
-    val ink = Color(0xFF111827)
-    val muted = Color(0xFF6B7280)
-    val navy = Color(0xFF002454)
-    val blue = Color(0xFF0F4C94)
-    val sky = Color(0xFF45B5DB)
-    val action = Color(0xFFF0901B)
-    val teal = Color(0xFF005151)
-    val error = Color(0xFFDC2626)
+    val background = colorSrgb(PaletaOscura.fondo)
+    val surface = colorSrgb(PaletaOscura.superficie)
+    val ink = colorSrgb(PaletaOscura.texto)
+    val muted = colorSrgb(PaletaOscura.secundario)
+    val blue = colorSrgb(PaletaOscura.institucional)
+    val sky = colorSrgb(PaletaOscura.primario)
+    val action = colorSrgb(PaletaOscura.acento)
+    val error = colorSrgb(PaletaOscura.error)
 }
+
+internal fun colorSrgb(valor: Int): Color = Color(valor or 0xff000000.toInt())
 
 val LocalReduceMotion = staticCompositionLocalOf { false }
 val LocalReduceTransparency = staticCompositionLocalOf { false }
@@ -97,6 +104,7 @@ private fun TextStyle.municipal() = copy(fontFamily = MunicipalFont)
 private val MunicipalTypography = with(Typography()) {
     Typography(
         headlineLarge = headlineLarge.municipal().copy(fontWeight = FontWeight.Bold),
+        headlineMedium = headlineMedium.municipal().copy(fontWeight = FontWeight.Bold),
         headlineSmall = headlineSmall.municipal().copy(fontWeight = FontWeight.Bold),
         titleLarge = titleLarge.municipal().copy(fontWeight = FontWeight.Bold),
         titleMedium = titleMedium.municipal(),
@@ -110,11 +118,15 @@ private val MunicipalTypography = with(Typography()) {
     )
 }
 
-private val MunicipalScheme = lightColorScheme(
-    primary = MunicipalColors.blue,
-    onPrimary = Color.White,
-    secondary = MunicipalColors.sky,
-    onSecondary = MunicipalColors.ink,
+private val MunicipalScheme = darkColorScheme(
+    primary = MunicipalColors.sky,
+    onPrimary = MunicipalColors.surface,
+    primaryContainer = MunicipalColors.blue,
+    onPrimaryContainer = MunicipalColors.ink,
+    secondary = MunicipalColors.action,
+    onSecondary = MunicipalColors.surface,
+    secondaryContainer = MunicipalColors.surface,
+    onSecondaryContainer = MunicipalColors.ink,
     background = MunicipalColors.background,
     onBackground = MunicipalColors.ink,
     surface = MunicipalColors.surface,
@@ -122,8 +134,14 @@ private val MunicipalScheme = lightColorScheme(
     surfaceVariant = MunicipalColors.surface,
     onSurfaceVariant = MunicipalColors.muted,
     error = MunicipalColors.error,
-    onError = Color.White,
-    outline = Color(0xFFE5E7EB),
+    onError = MunicipalColors.ink,
+    errorContainer = MunicipalColors.error,
+    onErrorContainer = MunicipalColors.ink,
+    surfaceContainer = MunicipalColors.surface,
+    surfaceContainerHigh = MunicipalColors.surface,
+    surfaceContainerHighest = MunicipalColors.surface,
+    surfaceTint = Color.Transparent,
+    outline = MunicipalColors.muted,
 )
 
 @Composable
@@ -133,25 +151,32 @@ fun MunicipalTheme(content: @Composable () -> Unit) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = true
-            controller.isAppearanceLightNavigationBars = true
+            controller.isAppearanceLightStatusBars = false
+            controller.isAppearanceLightNavigationBars = false
         }
     }
-    MaterialTheme(colorScheme = MunicipalScheme, typography = MunicipalTypography, content = content)
+    MaterialTheme(colorScheme = MunicipalScheme, typography = MunicipalTypography) {
+        Surface(Modifier.fillMaxSize(), color = MunicipalColors.background, contentColor = MunicipalColors.ink, content = content)
+    }
 }
 
 @Composable
 fun ProvideMunicipalAccessibility(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val (motion, transparency) = remember(context) {
-        val resolver = context.contentResolver
-        val reduceMotion = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        val reduceTransparency = Settings.Secure.getInt(resolver, "reduce_transparency", 0) == 1
-        reduceMotion to reduceTransparency
+    val resolver = context.contentResolver
+    fun reducirMovimiento() = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    var movimientoReducido by remember(resolver) { mutableStateOf(reducirMovimiento()) }
+    val transparenciaReducida = remember(resolver) { Settings.Secure.getInt(resolver, "reduce_transparency", 0) == 1 }
+    DisposableEffect(resolver) {
+        val observador = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { movimientoReducido = reducirMovimiento() }
+        }
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observador)
+        onDispose { resolver.unregisterContentObserver(observador) }
     }
     CompositionLocalProvider(
-        LocalReduceMotion provides motion,
-        LocalReduceTransparency provides transparency,
+        LocalReduceMotion provides movimientoReducido,
+        LocalReduceTransparency provides transparenciaReducida,
         content = content,
     )
 }
@@ -162,8 +187,8 @@ fun MunicipalBackdrop(modifier: Modifier = Modifier) {
     Box(modifier.background(MunicipalColors.background).drawWithCache {
         val radius = maxOf(size.width * 0.72f, size.height * 0.42f, 1f)
         val sky = Brush.radialGradient(
-            0f to MunicipalColors.sky.copy(alpha = 0.26f),
-            0.52f to MunicipalColors.sky.copy(alpha = 0.10f),
+            0f to MunicipalColors.sky.copy(alpha = 0.10f),
+            0.52f to MunicipalColors.sky.copy(alpha = 0.04f),
             1f to MunicipalColors.sky.copy(alpha = 0f),
             center = Offset(size.width * 0.12f, size.height * 0.12f),
             radius = radius,
@@ -225,18 +250,10 @@ fun MunicipalGlass(
     shape: RoundedCornerShape = RoundedCornerShape(24.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val solid = LocalReduceTransparency.current
-    val glaze = Brush.linearGradient(
-        listOf(Color.White.copy(alpha = 0.76f), MunicipalColors.sky.copy(alpha = 0.10f), MunicipalColors.blue.copy(alpha = 0.06f)),
-    )
-    val rim = Brush.linearGradient(
-        listOf(Color.White, MunicipalColors.sky.copy(alpha = 0.42f), MunicipalColors.blue.copy(alpha = 0.22f)),
-    )
     Box(
         modifier
-            .background(if (solid) MunicipalColors.surface else Color.White.copy(alpha = 0.86f), shape)
-            .then(if (solid) Modifier else Modifier.background(glaze, shape))
-            .border(1.dp, rim, shape),
+            .background(MunicipalColors.surface, shape)
+            .border(1.dp, MunicipalColors.sky.copy(alpha = 0.25f), shape),
         content = content,
     )
 }
@@ -247,6 +264,7 @@ fun MunicipalAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    acentuada: Boolean = false,
 ) {
     Button(
         onClick = onClick,
@@ -254,8 +272,8 @@ fun MunicipalAction(
         modifier = modifier.heightIn(min = 52.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MunicipalColors.action,
-            contentColor = MunicipalColors.ink,
+            containerColor = if (acentuada) MunicipalColors.action else MunicipalColors.sky,
+            contentColor = MunicipalColors.surface,
             disabledContainerColor = MunicipalColors.surface,
             disabledContentColor = MunicipalColors.muted,
         ),
@@ -275,7 +293,7 @@ fun CountdownRing(
     val reduceMotion = LocalReduceMotion.current
     val shown by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = tween(if (reduceMotion) 0 else 200),
+        animationSpec = tween(duracionTransicion(reduceMotion)),
         label = "ring",
     )
     Row(
@@ -286,8 +304,8 @@ fun CountdownRing(
         Box(Modifier.size(if (compact) 56.dp else 68.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize().padding(5.dp)) {
                 val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
-                drawArc(MunicipalColors.blue.copy(alpha = 0.17f), -90f, 360f, false, style = stroke)
-                drawArc(MunicipalColors.blue, -90f, 360f * shown, false, style = stroke)
+                drawArc(MunicipalColors.sky.copy(alpha = 0.25f), -90f, 360f, false, style = stroke)
+                drawArc(MunicipalColors.sky, -90f, 360f * shown, false, style = stroke)
             }
             Text(
                 secondsLabel,
@@ -295,10 +313,10 @@ fun CountdownRing(
                 fontSize = if (compact) 17.sp else 20.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                color = MunicipalColors.navy,
+                color = MunicipalColors.ink,
             )
         }
-        Text(caption, style = MaterialTheme.typography.bodyMedium, color = MunicipalColors.navy)
+        Text(caption, style = MaterialTheme.typography.bodyMedium, color = MunicipalColors.muted)
     }
 }
 
@@ -329,11 +347,14 @@ fun SectionBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modi
                 labels.forEachIndexed { index, label ->
                     val isSelected = index == selected
                     val selection by animateColorAsState(
-                        if (isSelected) MunicipalColors.sky.copy(alpha = 0.23f) else MunicipalColors.sky.copy(alpha = 0f),
-                        tween(if (reduceMotion) 0 else 180),
+                        if (isSelected) MunicipalColors.sky else MunicipalColors.surface,
+                        tween(duracionTransicion(reduceMotion)),
                         label = "section",
                     )
-                    val tint = if (isSelected) MunicipalColors.blue else MunicipalColors.navy
+                    val tint by animateColorAsState(
+                        if (isSelected) MunicipalColors.surface else MunicipalColors.muted,
+                        tween(duracionTransicion(reduceMotion)), label = "texto de sección",
+                    )
                     Column(
                         Modifier
                             .weight(1f)

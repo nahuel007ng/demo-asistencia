@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -102,15 +101,15 @@ private fun EncabezadoKiosco(titulo: String) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Image(
-            painterResource(R.drawable.isologotipo_catamarca),
+            painterResource(R.drawable.isotipo_catamarca),
             contentDescription = "Catamarca Capital",
-            modifier = Modifier.width(84.dp).height(42.dp),
+            modifier = Modifier.size(44.dp),
             contentScale = ContentScale.Fit,
         )
         Text(
             titulo,
             style = MaterialTheme.typography.titleLarge,
-            color = MunicipalColors.navy,
+            color = MunicipalColors.ink,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
     }
@@ -118,7 +117,7 @@ private fun EncabezadoKiosco(titulo: String) {
 
 @Composable
 private fun EstadoKiosco(activo: Boolean, balizaActiva: Boolean, segundosRestantes: Int?) {
-    val tono = if (balizaActiva) MunicipalColors.teal else MunicipalColors.navy
+    val tono = if (balizaActiva) MunicipalColors.sky else MunicipalColors.muted
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -135,7 +134,7 @@ private fun EstadoKiosco(activo: Boolean, balizaActiva: Boolean, segundosRestant
             Text(
                 "Cambia en $segundosRestantes s",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MunicipalColors.navy,
+                color = MunicipalColors.muted,
                 modifier = Modifier.weight(1f, fill = false),
                 textAlign = TextAlign.End,
             )
@@ -154,7 +153,7 @@ private fun EspacioDelQr(texto: String?, activo: Boolean, modificador: Modifier)
             Text(
                 if (activo) "Preparando el código QR" else "Iniciá el kiosco para mostrar el QR.",
                 style = MaterialTheme.typography.bodyLarge,
-                color = MunicipalColors.navy,
+                color = MunicipalColors.muted,
                 textAlign = TextAlign.Center,
             )
         }

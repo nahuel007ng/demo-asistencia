@@ -1,7 +1,5 @@
 package dev.municipal.blelab.ui
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -37,49 +35,39 @@ fun LabApp(
 ) {
     val state by viewModel.state.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    ProvideMunicipalAccessibility {
-        MunicipalTheme {
-            val reduceMotion = LocalReduceMotion.current
-            Box(Modifier.fillMaxSize()) {
-                MunicipalBackdrop(Modifier.matchParentSize())
-                Scaffold(
-                    containerColor = Color.Transparent,
-                    contentWindowInsets = WindowInsets.safeDrawing,
-                    bottomBar = {
+    Box(Modifier.fillMaxSize()) {
+        MunicipalBackdrop(Modifier.matchParentSize())
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            bottomBar = {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SectionBar(selected = tab, onSelect = { tab = it })
+                }
+            },
+        ) { padding ->
+            TransicionDePantalla(tab, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                when (tab) {
+                    0 -> KioskScreen(state, viewModel, onRequestPermissions, onOpenBluetoothSettings, Modifier.fillMaxSize())
+                    1 -> CheckInScreen(state, viewModel, onRequestPermissions, onOpenLocationSettings, Modifier.fillMaxSize())
+                    else -> Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
                         Box(
                             Modifier
+                                .widthIn(max = 760.dp)
                                 .fillMaxWidth()
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
+                                .verticalScroll(rememberScrollState())
+                                .padding(16.dp),
                         ) {
-                            SectionBar(selected = tab, onSelect = { tab = it })
-                        }
-                    },
-                ) { padding ->
-                    Crossfade(
-                        targetState = tab,
-                        animationSpec = tween(if (reduceMotion) 0 else 200),
-                        label = "seccion",
-                        modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
-                    ) { index ->
-                        when (index) {
-                            0 -> KioskScreen(state, viewModel, onRequestPermissions, onOpenBluetoothSettings, Modifier.fillMaxSize())
-                            1 -> CheckInScreen(state, viewModel, onRequestPermissions, onOpenLocationSettings, Modifier.fillMaxSize())
-                            else -> Box(
-                                Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.TopCenter,
-                            ) {
-                                Box(
-                                    Modifier
-                                        .widthIn(max = 760.dp)
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(16.dp),
-                                ) {
-                                    LabDesk(state, viewModel, onRequestPermissions, onExport, onOpenBluetoothSettings, onOpenLocationSettings)
-                                }
-                            }
+                            LabDesk(state, viewModel, onRequestPermissions, onExport, onOpenBluetoothSettings, onOpenLocationSettings)
                         }
                     }
                 }

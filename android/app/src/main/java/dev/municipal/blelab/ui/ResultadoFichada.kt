@@ -3,7 +3,7 @@ package dev.municipal.blelab.ui
 import dev.municipal.blelab.production.CheckInState
 import dev.municipal.blelab.production.PendingCheckIn
 
-internal enum class TonoResultado { CONFIRMACION, OBSERVACION, AVISO, ERROR }
+internal enum class TonoResultado { CONFIRMACION, OBSERVACION, PENDIENTE, AVISO, ERROR }
 
 internal data class ResultadoFichada(val titulo: String, val tono: TonoResultado, val detalle: String? = null) {
     companion object {
@@ -40,7 +40,7 @@ internal data class ResultadoFichada(val titulo: String, val tono: TonoResultado
         }
 
         private fun pendiente() = ResultadoFichada(
-            "Pendiente de sincronización", TonoResultado.AVISO, "La app guardó la fichada para enviarla.",
+            "Pendiente de sincronización", TonoResultado.PENDIENTE, "La app guardó la fichada para enviarla.",
         )
     }
 }

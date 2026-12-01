@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BleLab" parent="Tema.Municipal.Base">
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowSplashScreenBackground">@color/fondo_municipal</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/isotipo_de_arranque</item>
+    </style>
+</resources>

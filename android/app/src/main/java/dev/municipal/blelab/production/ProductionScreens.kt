@@ -13,13 +13,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +35,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -55,6 +63,10 @@ import dev.municipal.blelab.ui.MunicipalColors
 import dev.municipal.blelab.ui.QrCamera
 import dev.municipal.blelab.ui.PanelResultadoFichada
 import dev.municipal.blelab.ui.ResultadoFichada
+import dev.municipal.blelab.ui.AvisoDeInterfaz
+import dev.municipal.blelab.ui.ColumnaMunicipal
+import dev.municipal.blelab.ui.MunicipalGlass
+import dev.municipal.blelab.ui.TransicionDePantalla
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -204,35 +216,59 @@ fun ProductionAttendanceScreen(
     LaunchedEffect(resultado) {
         if (resultado != null) desplazamiento.scrollTo(0)
     }
-    Column(modifier.verticalScroll(desplazamiento).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ColumnaMunicipal(modifier, ancho = 680, desplazamiento = desplazamiento) {
         if (resultado != null) PanelResultadoFichada(resultado)
-        else Text("Fichar asistencia", style = MaterialTheme.typography.headlineSmall)
-        if (legajo != null) Text("Legajo $legajo")
-        if (avisoSesion != null) Text(avisoSesion, color = MunicipalColors.error)
+        else Text("Fichar asistencia", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+        if (legajo != null) Text("Legajo $legajo", color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge)
+        if (avisoSesion != null) AvisoDeInterfaz(avisoSesion, Modifier.fillMaxWidth())
         if (falloDelIntento != null && missing(context, permissions).isNotEmpty()) AccionAjustesDeLaApp()
-        if (message.isNotEmpty()) Text(message)
-        if (attempt != null) {
-            QrCamera(onText = { text ->
-                if (capture === attempt) attempt.onQr(text, SystemClock.elapsedRealtime() - started)?.let(::complete)
-            }, modifier = Modifier.fillMaxWidth().height(300.dp))
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for ((value, title) in listOf("entrada" to "Entrada", "salida" to "Salida")) {
-                    Button(enabled = !saving, onClick = {
-                        action = value
+        if (message.isNotEmpty()) Text(message, color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge)
+        TransicionDePantalla(attempt != null, Modifier.fillMaxWidth()) {
+            MunicipalGlass(Modifier.fillMaxWidth()) {
+                if (attempt != null) {
+                    QrCamera(onText = { texto ->
+                        if (capture === attempt) attempt.onQr(texto, SystemClock.elapsedRealtime() - started)?.let(::complete)
+                    }, modifier = Modifier.padding(8.dp).fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)))
+                } else {
+                    AccionesDeFichada(!saving) { movimiento ->
+                        action = movimiento
                         identificadorIntento = null
                         falloDelIntento = null
                         message = ""
-                        val needed = missing(context, permissions)
-                        if (needed.isEmpty()) begin() else {
-                            permission.launch(permissions.toTypedArray())
-                        }
-                    }) { Text(title) }
+                        if (missing(context, permissions).isEmpty()) begin() else permission.launch(permissions.toTypedArray())
+                    }
                 }
             }
         }
-        records.asSequence().filterNot { it.id == identificadorIntento }.take(12)
-            .forEach { Text("${it.action.replaceFirstChar(Char::uppercaseChar)} · ${it.state.message}") }
+        val recientes = records.filterNot { it.id == identificadorIntento }.take(12)
+        if (recientes.isNotEmpty()) {
+            Text("Fichadas recientes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            recientes.forEach { registro ->
+                MunicipalGlass(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(registro.action.replaceFirstChar(Char::uppercaseChar), style = MaterialTheme.typography.titleMedium)
+                        Text(registro.state.message, color = MunicipalColors.muted, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccionesDeFichada(habilitadas: Boolean, iniciar: (String) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(14.dp)) {
+        val vertical = maxWidth < 270.dp || LocalDensity.current.fontScale >= 1.4f
+        val acciones: @Composable (Modifier) -> Unit = { modificador ->
+            MunicipalAction("Entrada", { iniciar("entrada") }, modificador, habilitadas)
+            OutlinedButton(onClick = { iniciar("salida") }, enabled = habilitadas, modifier = modificador.heightIn(min = 52.dp)) {
+                Text("Salida", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        if (vertical) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { acciones(Modifier.fillMaxWidth()) }
+        else Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            acciones(Modifier.weight(1f))
+        }
     }
 }
 
@@ -315,13 +351,14 @@ fun ProductionKioskScreen(
         modificador = modifier,
         informacionAdicional = {
             val aviso = message.ifEmpty { avisoConexion.orEmpty() }
-            if (aviso.isNotEmpty()) Text(aviso, color = MunicipalColors.error)
+            if (aviso.isNotEmpty()) AvisoDeInterfaz(aviso, Modifier.fillMaxWidth())
             if (!estado.activo && gestionarClaves != null) Button(onClick = gestionarClaves) { Text("Cargar otra clave") }
         },
     ) {
         MunicipalAction(
             text = if (estado.activo) "Detener kiosco" else "Iniciar kiosco",
             modifier = Modifier.fillMaxWidth(),
+            acentuada = estado.activo,
             onClick = {
                 if (estado.activo) estado.activo = false
                 else if (missing(context, permissions).isEmpty()) estado.activo = true

@@ -34,7 +34,7 @@ class ResultadoFichadaTest {
         val actual = registro("actual", "salida", CheckInState.PENDING)
         val pendiente = ResultadoFichada.productivo("salida", "actual", listOf(anterior, actual))
         assertEquals("Pendiente de sincronización", pendiente?.titulo)
-        assertEquals(TonoResultado.AVISO, pendiente?.tono)
+        assertEquals(TonoResultado.PENDIENTE, pendiente?.tono)
         assertNull(ResultadoFichada.productivo("salida", "actual", listOf(anterior)))
         assertEquals("Fichada en revisión", resultado("salida", CheckInState.REVIEW)?.titulo)
         assertEquals("Salida registrada con observación", resultado("salida", CheckInState.OBSERVED)?.titulo)

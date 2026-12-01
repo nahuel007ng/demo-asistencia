@@ -4,14 +4,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -22,17 +21,16 @@ import dev.municipal.blelab.session.LabUiState
 
 @Composable
 fun BrandLockup(title: String, modifier: Modifier = Modifier) {
-    val logoHeight = if (LocalDensity.current.fontScale >= 1.3f) 58.dp else 72.dp
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Image(
             painter = painterResource(R.drawable.isologotipo_catamarca),
             contentDescription = "Municipalidad de San Fernando del Valle de Catamarca",
-            modifier = Modifier.height(logoHeight),
+            modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(),
             contentScale = ContentScale.Fit,
         )
         Text(
             title,
-            color = MunicipalColors.navy,
+            color = MunicipalColors.ink,
             style = MaterialTheme.typography.headlineLarge,
             modifier = Modifier.semantics { heading() },
         )
@@ -58,7 +56,7 @@ fun KioskScreen(
         modificador = modifier,
         informacionAdicional = {
             if (!state.capabilities.bluetoothEnabled) {
-                Text("El Bluetooth está apagado.", color = MunicipalColors.error, style = MaterialTheme.typography.bodyLarge)
+                AvisoDeInterfaz("El Bluetooth está apagado.")
                 TextButton(onClick = onOpenBluetoothSettings) { Text("Abrir ajustes de Bluetooth") }
             }
             if (otherOnAir) {
@@ -72,6 +70,7 @@ fun KioskScreen(
     ) {
         MunicipalAction(
             text = if (kioskOnAir) "Detener kiosco" else "Iniciar kiosco",
+            acentuada = kioskOnAir,
             enabled = !otherOnAir && (kioskOnAir || state.capabilities.canAdvertise || state.capabilities.securityException || !state.capabilities.bluetoothSupported),
             onClick = {
                 if (kioskOnAir) {

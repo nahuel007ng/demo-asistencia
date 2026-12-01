@@ -1,0 +1,42 @@
+package dev.municipal.blelab.ui
+
+import kotlin.math.pow
+
+internal object PaletaOscura {
+    const val fondo = 0x002454
+    const val superficie = 0x001A3D
+    const val texto = 0xFFFFFF
+    const val secundario = 0xD1D5DB
+    const val institucional = 0x0F4C94
+    const val primario = 0x45B5DB
+    const val acento = 0xF0901B
+    const val confirmacion = 0x45803B
+    const val error = 0xDC2626
+}
+
+internal enum class RutaInicial { CARGA, ROLES, ENROLAMIENTO, FICHADA, CONFIGURACION_KIOSCO, KIOSCO, LABORATORIO, ERROR }
+
+internal fun rutaDeInicio(lecturaLista: Boolean, destino: RutaInicial): RutaInicial =
+    if (lecturaLista) destino else RutaInicial.CARGA
+
+internal fun duracionTransicion(reducirMovimiento: Boolean): Int = if (reducirMovimiento) 0 else 200
+
+internal fun colorResultado(tono: TonoResultado): Int = when (tono) {
+    TonoResultado.CONFIRMACION -> PaletaOscura.confirmacion
+    TonoResultado.ERROR -> PaletaOscura.error
+    TonoResultado.OBSERVACION, TonoResultado.PENDIENTE -> PaletaOscura.acento
+    TonoResultado.AVISO -> PaletaOscura.primario
+}
+
+internal fun contrasteSrgb(primero: Int, segundo: Int): Double {
+    fun luminancia(color: Int): Double {
+        fun canal(desplazamiento: Int): Double {
+            val valor = (color shr desplazamiento and 255) / 255.0
+            return if (valor <= 0.04045) valor / 12.92 else ((valor + 0.055) / 1.055).pow(2.4)
+        }
+        return 0.2126 * canal(16) + 0.7152 * canal(8) + 0.0722 * canal(0)
+    }
+    val primera = luminancia(primero)
+    val segunda = luminancia(segundo)
+    return (maxOf(primera, segunda) + 0.05) / (minOf(primera, segunda) + 0.05)
+}
