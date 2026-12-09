@@ -19,6 +19,7 @@ struct PantallaIntegracion: View {
                 PantallaCargaMunicipal()
             } else if let fichadas = modelo.fichadas {
                 ProductionAttendanceScreen(service: fichadas, nombre: modelo.nombre, avisoSesion: modelo.aviso)
+                    .id(ObjectIdentifier(fichadas))
                     .transicionDePantalla(ruta)
             } else {
                 formulario.transicionDePantalla(ruta)
@@ -34,7 +35,7 @@ struct PantallaIntegracion: View {
             if !modelo.lecturaLista { await esperarCuadroMunicipal() }
             if !Task.isCancelled { await modelo.abrir() }
         }
-        .task(id: fase == .active && modelo.fichadas != nil) {
+        .task(id: fase == .active ? modelo.fichadas.map(ObjectIdentifier.init) : nil) {
             guard fase == .active, modelo.fichadas != nil else { return }
             await modelo.actualizarPerfil()
             while !Task.isCancelled {
@@ -131,14 +132,22 @@ private final class ModeloIntegracion: ObservableObject {
                 mostrarFormulario = false
                 await actualizarAviso()
             } else if estado.altaSinConfirmar {
+                limpiarPerfil()
                 mostrarFormulario = false
                 aviso = ErrorAsistencia("alta_sin_confirmacion").mensaje
             } else {
+                limpiarPerfil()
                 mostrarFormulario = true
             }
         } catch {
             aviso = "No se pudo abrir el registro de la instalación. Contactá al responsable."
         }
+    }
+
+    private func limpiarPerfil() {
+        identidadActual = nil
+        nombre = nil
+        fichadas = nil
     }
 
     func enrolar(legajo: String, codigo: String) {
