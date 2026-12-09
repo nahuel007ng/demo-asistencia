@@ -2,6 +2,21 @@ import XCTest
 @testable import MunicipalBleLab
 
 final class IdentidadVisualTests: XCTestCase {
+
+    func testElBotonPierdeRelieveAlPresionarYRespetaElMovimientoReducido() {
+        let reposo = relieveBoton(0, reducirMovimiento: false)
+        let presionado = relieveBoton(1, reducirMovimiento: false)
+        let reducido = relieveBoton(1, reducirMovimiento: true)
+        XCTAssertEqual(reposo.escala, 1)
+        XCTAssertEqual(reposo.descenso, 0)
+        XCTAssertLessThan(presionado.escala, reposo.escala)
+        XCTAssertGreaterThan(presionado.descenso, reposo.descenso)
+        XCTAssertLessThan(presionado.sombra, reposo.sombra)
+        XCTAssertEqual(reducido.escala, reposo.escala)
+        XCTAssertEqual(reducido.descenso, reposo.descenso)
+        XCTAssertEqual(reducido.sombra, presionado.sombra)
+    }
+
     func testElCalendarioConservaLosColoresDeEventosSimultaneos() {
         let dia = DiaPerfil(fecha: "2026-12-12", numero: 12, futuro: false, finDeSemana: true,
                             estado: .tardanza, feriado: "Feriado", licencias: ["Licencia anual"], entrada: nil, salida: nil)

@@ -65,12 +65,10 @@ struct LabScreen: View {
     private func botonHerramienta(_ nombre: String, icono: String, accion: @escaping () -> Void) -> some View {
         Button(action: accion) {
             Image(systemName: icono).font(.system(size: 17, weight: .medium))
-                .frame(width: 36, height: 36)
-                .background(MunicipalColors.surface, in: Circle())
                 .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(EstiloBotonCristal(secundario: true))
         .accessibilityLabel(nombre)
     }
 
@@ -137,14 +135,14 @@ struct LabScreen: View {
             reading
             if lab.state.capturePhase == "running" || lab.state.capturePhase == "gap" {
                 Text("Captura \(lab.state.captureAttempt)/\(lab.state.captureRepeats) · \(lab.state.capturePhase)")
-                Button("Detener captura") { lab.stopCapture() }
+                MunicipalAction(title: "Detener captura") { lab.stopCapture() }
             } else if lab.state.receiverDesired {
-                Button("Captura de 5 segundos") { lab.startCapture() }
+                MunicipalAction(title: "Captura de 5 segundos", borde: true) { lab.startCapture() }
             }
             if lab.state.receiverDesired {
-                Button("Detener recepción") { lab.stopReceiver() }
+                MunicipalAction(title: "Detener recepción") { lab.stopReceiver() }
             } else {
-                Button("Iniciar recepción") { lab.startReceiver() }
+                MunicipalAction(title: "Iniciar recepción") { lab.startReceiver() }
             }
             summary
         }
@@ -210,11 +208,10 @@ struct LabScreen: View {
             if let directory = lab.state.sessionDirectory {
                 Text("Carpeta: \(directory)").font(.footnote)
             }
-            Button("Exportar CSV y JSON") {
+            MunicipalAction(title: "Exportar CSV y JSON", enabled: lab.state.sessionDirectory != nil) {
                 shareURLs = lab.exportFiles()
                 showShare = !shareURLs.isEmpty
             }
-            .disabled(lab.state.sessionDirectory == nil)
             field("Agrupar vista (ms). 0 muestra todo", text: lab.state.receiver.groupWindowText) { text in
                 lab.updateReceiver { $0.groupWindowText = text }
             }

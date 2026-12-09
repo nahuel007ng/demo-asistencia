@@ -295,26 +295,60 @@ struct MunicipalAction: View {
             Text(title)
                 .font(MunicipalType.bold(17))
                 .multilineTextAlignment(.center)
-                .foregroundStyle(enabled && !borde ? MunicipalColors.surface : MunicipalColors.ink)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, minHeight: 52)
-                .background(enabled && !borde ? MunicipalColors.sky : MunicipalColors.surface, in: Capsule())
-                .overlay { Capsule().strokeBorder(MunicipalColors.sky.opacity(borde ? 0.73 : 0)) }
-                .opacity(enabled ? 1 : 0.65)
+                .contentShape(Capsule())
         }
-        .buttonStyle(MunicipalPressStyle())
+        .buttonStyle(EstiloBotonCristal(secundario: borde))
         .disabled(!enabled)
     }
 }
 
-private struct MunicipalPressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+struct EstiloBotonCristal: ButtonStyle {
+    var secundario = false
+    @Environment(\.isEnabled) private var habilitado
+    @Environment(\.accessibilityReduceMotion) private var reducirMovimiento
+    @Environment(\.accessibilityReduceTransparency) private var reducirTransparencia
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+        let presionado = habilitado && configuration.isPressed
+        let presion = presionado ? 1.0 : 0.0
+        let relieve = relieveBoton(presion, reducirMovimiento: reducirMovimiento)
+        let intensidad = habilitado ? (secundario ? 0.22 : 0.45) : 0.09
+        let brillo = habilitado ? 1.0 : 0.48
+        let forma = Capsule()
+        let tinte = MunicipalColors.sky
+        let acabado = LinearGradient(stops: [
+            .init(color: tinte.opacity(intensidad), location: 0),
+            .init(color: tinte.opacity(intensidad * 0.42), location: 0.45),
+            .init(color: tinte.opacity(intensidad * 0.47), location: 0.72),
+            .init(color: tinte.opacity(intensidad * 0.88), location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+        let filo = LinearGradient(stops: [
+            .init(color: MunicipalColors.ink.opacity((0.66 - 0.29 * presion) * brillo), location: 0),
+            .init(color: tinte.opacity(0.18 * brillo), location: 0.56),
+            .init(color: MunicipalColors.ink.opacity((0.31 + 0.20 * presion) * brillo), location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+        let sombraInterior = LinearGradient(stops: [
+            .init(color: Color.black.opacity(0.48 * presion), location: 0),
+            .init(color: .clear, location: 0.42),
+            .init(color: tinte.opacity(0.10 * presion), location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+
+        return configuration.label
+            .foregroundStyle(habilitado ? MunicipalColors.ink : MunicipalColors.muted)
+            .background {
+                forma.fill(MunicipalColors.surface.opacity(reducirTransparencia ? 1 : 0.78))
+                    .overlay { forma.fill(acabado) }
+                    .overlay { forma.fill(sombraInterior) }
+                    .overlay { forma.strokeBorder(filo) }
+                    .shadow(color: .black.opacity(habilitado ? 0.30 : 0), radius: relieve.sombra / 2,
+                            x: 0, y: relieve.sombra / 3)
+            }
+            .scaleEffect(relieve.escala)
+            .offset(y: relieve.descenso)
+            .animation(reducirMovimiento ? nil : .easeOut(duration: presionado ? 0.09 : 0.15), value: presionado)
     }
 }
 

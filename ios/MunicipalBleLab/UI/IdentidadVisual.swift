@@ -114,3 +114,14 @@ func contrasteSrgb(_ primero: Int, _ segundo: Int) -> Double {
     let segunda = luminancia(segundo)
     return (max(primera, segunda) + 0.05) / (min(primera, segunda) + 0.05)
 }
+
+struct RelieveBoton {
+    let escala: CGFloat
+    let descenso: CGFloat
+    let sombra: CGFloat
+}
+
+func relieveBoton(_ presion: CGFloat, reducirMovimiento: Bool) -> RelieveBoton {
+    let movimiento = reducirMovimiento ? 0 : presion
+    return RelieveBoton(escala: 1 - 0.032 * movimiento, descenso: 2 * movimiento, sombra: 8 - 6 * presion)
+}
