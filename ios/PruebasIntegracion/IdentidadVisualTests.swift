@@ -2,6 +2,18 @@ import XCTest
 @testable import MunicipalBleLab
 
 final class IdentidadVisualTests: XCTestCase {
+    func testElCalendarioConservaLosColoresDeEventosSimultaneos() {
+        let dia = DiaPerfil(fecha: "2026-12-12", numero: 12, futuro: false, finDeSemana: true,
+                            estado: .tardanza, feriado: "Feriado", licencias: ["Licencia anual"], entrada: nil, salida: nil)
+        let sabado = DiaPerfil(fecha: dia.fecha, numero: dia.numero, futuro: false, finDeSemana: true,
+                              estado: nil, feriado: nil, licencias: [], entrada: nil, salida: nil)
+        XCTAssertEqual(eventosDelDia(dia), [.tardanza, .feriado, .licencia])
+        XCTAssertTrue(eventosDelDia(sabado).isEmpty)
+        XCTAssertEqual(EventoCalendario.licencia.color, PaletaOscura.primario)
+        XCTAssertEqual(Set(EventoCalendario.allCases.map { $0.color }).count, 5)
+        XCTAssertTrue(EventoCalendario.allCases.allSatisfy { contrasteSrgb(PaletaOscura.superficie, $0.color) >= 4.5 })
+    }
+
     func testElMarcoRepresentaElResultadoDelIntento() throws {
         let leyendo = try XCTUnwrap(faseEscaneoDeLaboratorio(nil, faseMarcacion: "listening"))
         XCTAssertEqual(leyendo, .leyendo)

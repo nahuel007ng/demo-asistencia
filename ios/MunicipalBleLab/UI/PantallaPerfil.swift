@@ -112,7 +112,6 @@ private struct PerfilDelAnio: View {
 
     private var tarjetaAsistencia: some View {
         VStack(alignment: .leading, spacing: 12) {
-            EncabezadoPerfil(titulo: "Asistencia")
             HStack(spacing: 4) {
                 Button { moverMes(-1) } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }
                     .disabled(mesVisible.desplazar(-1) == nil).accessibilityLabel("Mes anterior")
@@ -182,15 +181,12 @@ private struct PerfilDelAnio: View {
 
     private var leyenda: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), alignment: .leading)], alignment: .leading, spacing: 6) {
-            ForEach(EstadoAsistencia.allCases, id: \.self) { estado in
-                HStack(spacing: 4) {
-                    Text(estado.simbolo).bold().foregroundStyle(colorAsistencia(estado)).accessibilityHidden(true)
-                    Text(estado.titulo)
+            ForEach(EventoCalendario.allCases, id: \.self) { evento in
+                HStack(spacing: 5) {
+                    Circle().fill(colorSrgb(evento.color)).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text(evento.titulo)
                 }
             }
-            Text("F Feriado")
-            Text("L Licencia aprobada")
-            Text("Sáb y dom · Fin de semana")
         }
         .font(MunicipalType.roman(13, relativeTo: .footnote))
         .foregroundStyle(MunicipalColors.muted)
@@ -261,25 +257,39 @@ private struct CeldaPerfil: View {
     let elegir: () -> Void
 
     var body: some View {
-        let fondo = dia.estado.map { colorAsistencia($0).opacity($0 == .tardanza ? 0.86 : 0.68) }
-            ?? MunicipalColors.muted.opacity(dia.finDeSemana ? 0.18 : 0.08)
-        let tinta = dia.estado == .tardanza ? MunicipalColors.surface : MunicipalColors.ink
-        let indicios = [dia.estado?.simbolo, dia.feriado == nil ? nil : "F", dia.licencias.isEmpty ? nil : "L"].compactMap { $0 }
+        let eventos = eventosDelDia(dia)
+        let tinta = eventos.isEmpty ? MunicipalColors.ink : MunicipalColors.surface
         Button(action: elegir) {
-            VStack(spacing: 1) {
-                Text(String(dia.numero)).font(MunicipalType.medium(14, relativeTo: .subheadline)).foregroundStyle(tinta)
-                    .frame(width: 34, height: 34).background(fondo, in: Circle())
-                    .overlay { if hoy { Circle().strokeBorder(MunicipalColors.action, lineWidth: 2) } }
-                if !indicios.isEmpty {
-                    Text(indicios.joined(separator: " ")).font(MunicipalType.roman(9, relativeTo: .caption))
-                        .foregroundStyle(MunicipalColors.muted)
-                }
-            }
-            .frame(maxWidth: .infinity).frame(height: 48, alignment: .top)
-            .contentShape(Rectangle())
+            Text(String(dia.numero)).font(MunicipalType.medium(14, relativeTo: .subheadline)).foregroundStyle(tinta)
+                .frame(width: 34, height: 34)
+                .background { circulo(eventos) }
+                .overlay { if hoy { Circle().strokeBorder(MunicipalColors.action, lineWidth: 2) } }
+                .frame(maxWidth: .infinity).frame(height: 48)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(describirDia(dia))
+    }
+
+    private func circulo(_ eventos: [EventoCalendario]) -> some View {
+        Canvas { contexto, tamano in
+            if eventos.count <= 1 {
+                let fondo = eventos.first.map { colorSrgb($0.color) } ?? MunicipalColors.muted.opacity(0.08)
+                contexto.fill(Path(ellipseIn: CGRect(origin: .zero, size: tamano)), with: .color(fondo))
+            } else {
+                let centro = CGPoint(x: tamano.width / 2, y: tamano.height / 2)
+                let sector = 360.0 / Double(eventos.count)
+                for (indice, evento) in eventos.enumerated() {
+                    let inicio = -90 + Double(indice) * sector
+                    var segmento = Path()
+                    segmento.move(to: centro)
+                    segmento.addArc(center: centro, radius: centro.x, startAngle: .degrees(inicio),
+                                    endAngle: .degrees(inicio + sector), clockwise: false)
+                    segmento.closeSubpath()
+                    contexto.fill(segmento, with: .color(colorSrgb(evento.color)))
+                }
+            }
+        }
     }
 }
 
@@ -303,12 +313,4 @@ private struct EstadoDeConsulta<T>: View {
 
 private func describirDia(_ dia: DiaPerfil) -> String {
     ([fechaLegible(dia.fecha), dia.situacion] + dia.condiciones).joined(separator: ". ")
-}
-
-private func colorAsistencia(_ estado: EstadoAsistencia) -> Color {
-    switch estado {
-    case .correcta: return colorSrgb(PaletaOscura.confirmacion)
-    case .tardanza: return colorSrgb(0xF6C445)
-    case .ausencia: return colorSrgb(PaletaOscura.error)
-    }
 }

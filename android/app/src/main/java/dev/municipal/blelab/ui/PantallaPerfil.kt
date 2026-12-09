@@ -1,6 +1,7 @@
 package dev.municipal.blelab.ui
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,13 +64,11 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.municipal.blelab.production.AsistenciaDiaria
 import dev.municipal.blelab.R
 import dev.municipal.blelab.production.DiaPerfil
-import dev.municipal.blelab.production.EstadoAsistencia
 import dev.municipal.blelab.production.MesPerfil
 import dev.municipal.blelab.production.SolicitudLicencia
 import dev.municipal.blelab.production.calendarioDeMes
@@ -160,14 +159,16 @@ private fun PerfilDelAnio(
 
     MunicipalGlass(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            EncabezadoPerfil("Asistencia")
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(enabled = mes.desplazar(-1) != null, onClick = {
                     corrutinas.launch {
                         if (reducirMovimiento) paginas.scrollToPage(mes.numero - 2) else paginas.animateScrollToPage(mes.numero - 2)
                     }
                 }) { Icon(Icons.Outlined.ChevronLeft, "Mes anterior") }
-                Text(mes.titulo, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                Text(mes.titulo, Modifier.weight(1f).semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
                     style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 IconButton(enabled = mes.desplazar(1) != null, onClick = {
                     corrutinas.launch {
@@ -239,10 +240,8 @@ private fun CalendarioPerfil(semanas: List<List<DiaPerfil?>>, hoy: String, elegi
 
 @Composable
 private fun CeldaPerfil(dia: DiaPerfil, hoy: Boolean, modificador: Modifier, elegir: () -> Unit) {
-    val fondo = dia.estado?.let { colorAsistencia(it).copy(alpha = if (it == EstadoAsistencia.TARDANZA) 0.86f else 0.68f) }
-        ?: MunicipalColors.muted.copy(alpha = if (dia.finDeSemana) 0.18f else 0.08f)
-    val tinta = if (dia.estado == EstadoAsistencia.TARDANZA) MunicipalColors.surface else MunicipalColors.ink
-    val indicios = listOfNotNull(dia.estado?.simbolo, "F".takeIf { dia.feriado != null }, "L".takeIf { dia.licencias.isNotEmpty() })
+    val eventos = eventosDelDia(dia)
+    val tinta = if (eventos.isEmpty()) MunicipalColors.ink else MunicipalColors.surface
     Box(
         modificador
             .clickable(role = Role.Button, onClick = elegir)
@@ -254,39 +253,39 @@ private fun CeldaPerfil(dia: DiaPerfil, hoy: Boolean, modificador: Modifier, ele
                     true
                 }
             },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(34.dp).background(fondo, CircleShape)
-            .then(if (hoy) Modifier.border(2.dp, colorSrgb(PaletaOscura.acento), CircleShape) else Modifier),
-            contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(34.dp).then(if (hoy) Modifier.border(2.dp, MunicipalColors.action, CircleShape) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                if (eventos.size <= 1) {
+                    val fondo = eventos.firstOrNull()?.let { colorSrgb(it.color) } ?: MunicipalColors.muted.copy(alpha = 0.08f)
+                    drawCircle(fondo)
+                } else {
+                    val sector = 360f / eventos.size
+                    eventos.forEachIndexed { indice, evento ->
+                        drawArc(colorSrgb(evento.color), -90f + indice * sector, sector, useCenter = true)
+                    }
+                }
+            }
             Text(dia.numero.toString(), style = MaterialTheme.typography.labelLarge, color = tinta)
-        }
-        if (indicios.isNotEmpty()) {
-            Text(indicios.joinToString(" "), Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 11.sp), color = MunicipalColors.muted)
         }
     }
 }
 
 private fun describirDia(dia: DiaPerfil): String = (listOf(fechaLegible(dia.fecha), dia.situacion) + dia.condiciones).joinToString(". ")
 
-private fun colorAsistencia(estado: EstadoAsistencia): Color = when (estado) {
-    EstadoAsistencia.CORRECTA -> colorSrgb(PaletaOscura.confirmacion)
-    EstadoAsistencia.TARDANZA -> colorSrgb(0xF6C445)
-    EstadoAsistencia.AUSENCIA -> colorSrgb(PaletaOscura.error)
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LeyendaPerfil() {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        EstadoAsistencia.entries.forEach { estado ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(estado.simbolo, color = colorAsistencia(estado), style = MaterialTheme.typography.labelLarge)
-                Text(estado.titulo, color = MunicipalColors.muted, style = MaterialTheme.typography.labelMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        EventoCalendario.entries.forEach { evento ->
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).background(colorSrgb(evento.color), CircleShape))
+                Text(evento.titulo, color = MunicipalColors.muted, style = MaterialTheme.typography.labelMedium)
             }
-        }
-        listOf("F Feriado", "L Licencia aprobada", "Sáb y dom · Fin de semana").forEach {
-            Text(it, color = MunicipalColors.muted, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

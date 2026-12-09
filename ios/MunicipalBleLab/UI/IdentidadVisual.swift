@@ -12,6 +12,43 @@ enum PaletaOscura {
     static let error = 0xDC2626
 }
 
+enum EventoCalendario: CaseIterable {
+    case correcta, tardanza, ausencia, feriado, licencia
+
+    var titulo: String {
+        switch self {
+        case .correcta: return EstadoAsistencia.correcta.titulo
+        case .tardanza: return EstadoAsistencia.tardanza.titulo
+        case .ausencia: return EstadoAsistencia.ausencia.titulo
+        case .feriado: return "Feriado"
+        case .licencia: return "Licencia aprobada"
+        }
+    }
+
+    var color: Int {
+        switch self {
+        case .correcta: return 0x6EA762
+        case .tardanza: return 0xF6C445
+        case .ausencia: return 0xF46B69
+        case .feriado: return 0xE77ABE
+        case .licencia: return PaletaOscura.primario
+        }
+    }
+}
+
+func eventosDelDia(_ dia: DiaPerfil) -> [EventoCalendario] {
+    var eventos: [EventoCalendario] = []
+    switch dia.estado {
+    case .correcta: eventos.append(.correcta)
+    case .tardanza: eventos.append(.tardanza)
+    case .ausencia: eventos.append(.ausencia)
+    case nil: break
+    }
+    if dia.feriado != nil { eventos.append(.feriado) }
+    if !dia.licencias.isEmpty { eventos.append(.licencia) }
+    return eventos
+}
+
 enum RutaInicial: Equatable { case carga, enrolamiento, fichada, laboratorio, error }
 
 enum TonoResultado: Equatable { case confirmacion, observacion, pendiente, aviso, error }

@@ -29,14 +29,6 @@ enum EstadoAsistencia: String, CaseIterable {
         case .ausencia: return "Ausencia"
         }
     }
-
-    var simbolo: String {
-        switch self {
-        case .correcta: return "✓"
-        case .tardanza: return "!"
-        case .ausencia: return "×"
-        }
-    }
 }
 
 enum EstadoLicencia: String {

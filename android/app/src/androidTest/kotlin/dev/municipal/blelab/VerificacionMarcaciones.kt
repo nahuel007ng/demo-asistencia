@@ -112,13 +112,16 @@ class VerificacionMarcaciones : Instrumentation() {
             esperar("Datos de demostración")
             esperar("Juan Perez")
             esperar("Foto de Juan Perez")
-            esperar("Asistencia")
+            check(buscar("Asistencia") == null) { "El calendario todavía muestra un título" }
             val lunes = limites("Lun")
             val domingo = limites("Dom")
             check(lunes.width() > 0 && domingo.width() > 0 && lunes.top < domingo.bottom && domingo.top < lunes.bottom && lunes.right < domingo.left) {
                 "Los días de la semana quedaron en posiciones inesperadas: $lunes y $domingo"
             }
-            guardarCaptura("calendario-redisenado")
+            esperar("Feriado")
+            esperar("Licencia aprobada")
+            check(buscar("Sáb y dom · Fin de semana") == null)
+            guardarCaptura("calendario-colores")
             tocar("Marcar")
             esperar("Marcar asistencia")
         }
@@ -153,6 +156,8 @@ class VerificacionMarcaciones : Instrumentation() {
         esperar(fechaLegible(vecino.fecha(1)))
         tocar(if (vecino.numero < mes.numero) "Mes siguiente" else "Mes anterior")
         esperar(mes.titulo)
+        esperar(fechaLegible(fecha) + ". Tardanza")
+        guardarCaptura("dia-con-tres-eventos")
         tocar(fechaLegible(fecha))
         esperar("Tardanza")
         esperar("Feriado: Feriado de prueba")

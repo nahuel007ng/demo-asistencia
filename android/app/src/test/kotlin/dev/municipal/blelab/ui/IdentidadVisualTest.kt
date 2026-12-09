@@ -1,5 +1,7 @@
 package dev.municipal.blelab.ui
 
+import dev.municipal.blelab.production.DiaPerfil
+import dev.municipal.blelab.production.EstadoAsistencia
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -7,6 +9,17 @@ import androidx.compose.ui.graphics.toArgb
 import java.io.File
 
 class IdentidadVisualTest {
+    @Test fun elCalendarioConservaLosColoresDeEventosSimultaneos() {
+        val dia = DiaPerfil("2026-12-12", 12, false, true, EstadoAsistencia.TARDANZA, "Feriado", listOf("Licencia anual"), null, null)
+        assertEquals(listOf(EventoCalendario.TARDANZA, EventoCalendario.FERIADO, EventoCalendario.LICENCIA), eventosDelDia(dia))
+        assertEquals(listOf(EventoCalendario.CORRECTA), eventosDelDia(dia.copy(estado = EstadoAsistencia.CORRECTA, feriado = null, licencias = emptyList())))
+        assertEquals(listOf(EventoCalendario.AUSENCIA), eventosDelDia(dia.copy(estado = EstadoAsistencia.AUSENCIA, feriado = null, licencias = emptyList())))
+        assertTrue(eventosDelDia(dia.copy(estado = null, feriado = null, licencias = emptyList())).isEmpty())
+        assertEquals(PaletaOscura.primario, EventoCalendario.LICENCIA.color)
+        assertEquals(5, EventoCalendario.entries.map { it.color }.distinct().size)
+        assertTrue(EventoCalendario.entries.all { contrasteSrgb(PaletaOscura.superficie, it.color) >= 4.5 })
+    }
+
     @Test fun elMarcoRepresentaElResultadoDelIntento() {
         val leyendo = faseEscaneoDeLaboratorio(null, "listening")
         assertEquals(FaseEscaneo.LEYENDO, leyendo)

@@ -22,10 +22,10 @@ internal data class MesPerfil(val anio: Int, val numero: Int) {
     fun fecha(dia: Int): String = "$clave-${dia.toString().padStart(2, '0')}"
 }
 
-internal enum class EstadoAsistencia(val codigo: String, val titulo: String, val simbolo: String) {
-    CORRECTA("asistencia_correcta", "Asistencia correcta", "✓"),
-    TARDANZA("tardanza", "Tardanza", "!"),
-    AUSENCIA("ausencia", "Ausencia", "×"),
+internal enum class EstadoAsistencia(val codigo: String, val titulo: String) {
+    CORRECTA("asistencia_correcta", "Asistencia correcta"),
+    TARDANZA("tardanza", "Tardanza"),
+    AUSENCIA("ausencia", "Ausencia"),
 }
 
 internal enum class EstadoLicencia(val codigo: String, val titulo: String) {

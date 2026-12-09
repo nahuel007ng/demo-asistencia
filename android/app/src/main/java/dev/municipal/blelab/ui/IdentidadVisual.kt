@@ -1,5 +1,7 @@
 package dev.municipal.blelab.ui
 
+import dev.municipal.blelab.production.DiaPerfil
+import dev.municipal.blelab.production.EstadoAsistencia
 import kotlin.math.pow
 
 internal object PaletaOscura {
@@ -12,6 +14,25 @@ internal object PaletaOscura {
     const val acento = 0xF0901B
     const val confirmacion = 0x45803B
     const val error = 0xDC2626
+}
+
+internal enum class EventoCalendario(val titulo: String, val color: Int) {
+    CORRECTA(EstadoAsistencia.CORRECTA.titulo, 0x6EA762),
+    TARDANZA(EstadoAsistencia.TARDANZA.titulo, 0xF6C445),
+    AUSENCIA(EstadoAsistencia.AUSENCIA.titulo, 0xF46B69),
+    FERIADO("Feriado", 0xE77ABE),
+    LICENCIA("Licencia aprobada", PaletaOscura.primario),
+}
+
+internal fun eventosDelDia(dia: DiaPerfil): List<EventoCalendario> = buildList {
+    when (dia.estado) {
+        EstadoAsistencia.CORRECTA -> add(EventoCalendario.CORRECTA)
+        EstadoAsistencia.TARDANZA -> add(EventoCalendario.TARDANZA)
+        EstadoAsistencia.AUSENCIA -> add(EventoCalendario.AUSENCIA)
+        null -> Unit
+    }
+    if (dia.feriado != null) add(EventoCalendario.FERIADO)
+    if (dia.licencias.isNotEmpty()) add(EventoCalendario.LICENCIA)
 }
 
 internal enum class RutaInicial { CARGA, ROLES, ENROLAMIENTO, FICHADA, CONFIGURACION_KIOSCO, KIOSCO, LABORATORIO, ERROR }
