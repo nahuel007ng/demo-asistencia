@@ -22,9 +22,11 @@ Los bytes del laboratorio están en [`protocol/SPEC.md`](protocol/SPEC.md). El p
 
 ## Apariencia y accesibilidad
 
-La app usa el tema oscuro institucional. Al abrirla, muestra el isologotipo blanco mientras prepara la primera pantalla. La pantalla del agente reúne las acciones de entrada y salida, el resultado del intento y las fichadas recientes.
+La app usa el tema oscuro institucional. El inicio del agente muestra una bienvenida, las acciones de entrada y salida y la tarjeta **Marcaciones recientes**. La tarjeta muestra la hora local de captura y el estado de cada marcación de los últimos siete días. Si un registro anterior carece de una hora de captura recuperable, la app lo conserva fuera de la tarjeta.
 
 Las transiciones respetan la preferencia de reducción de movimiento del sistema. El kiosco actualiza el QR sin transición. El arranque nativo muestra un fondo oscuro. La pantalla de carga de la app muestra el isologotipo centrado con su proporción original.
+
+El escáner abre a pantalla completa. Durante la lectura, el marco naranja pulsa. Si el sistema pide reducir el movimiento, el marco se mantiene fijo. Cuando la app lee el par QR y Bluetooth, el marco pasa a verde. Si vence el plazo o un error interrumpe la lectura, pasa a rojo. El estado que devuelve la API se muestra en el inicio.
 
 ## Alcance del laboratorio
 
@@ -86,6 +88,17 @@ Para compilar la variante de integración, usá el origen de la guía en `$orige
 ```
 
 Los APK quedan en `android/app/build/outputs/apk/laboratorio/debug/` y `android/app/build/outputs/apk/integracion/debug/`. Instalá el APK con Android Studio o `adb install -r`. Para la prueba de fichada, usá equipos con radio BLE y una tablet que pueda anunciar datos de servicio.
+
+Si el emulador Android está iniciado y el Bluetooth está encendido, ejecutá la prueba del inicio y del escáner con ADB. Desde `android/`, usá el JDK 21 para compilar la app y la prueba.
+
+```powershell
+.\gradlew.bat :app:assembleLaboratorioDebug :app:assembleLaboratorioDebugAndroidTest
+adb install -r app/build/outputs/apk/laboratorio/debug/app-laboratorio-debug.apk
+adb install -r app/build/outputs/apk/androidTest/laboratorio/debug/app-laboratorio-debug-androidTest.apk
+adb shell am instrument -w -r dev.municipal.blelab.test/dev.municipal.blelab.VerificacionMarcaciones
+```
+
+Para la variante de integración, usá `IntegracionDebug` en las tareas, `integracion` en las rutas de los APK y `dev.municipal.blelab.pruebas.test` como paquete de la prueba. La prueba usa registros locales de prueba y un par QR y BLE controlado. También comprueba el vencimiento con la cámara del emulador abierta.
 
 ## Compilar iOS
 

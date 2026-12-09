@@ -1,5 +1,11 @@
 # Estado del proyecto — Sistema de asistencia municipal
 
+## Verificación de la interfaz móvil
+
+El 8 de diciembre de 2026 pasaron las pruebas unitarias de Android y la prueba instrumentada de ambas variantes en un Pixel 7 virtual con Android 36. La prueba usó un perfil y registros locales de prueba. Reprodujo el fallo con la cámara del emulador y el verde con un par QR y BLE controlado. La revisión manual en el emulador cubrió el arranque, el historial, el marco del escáner, la cancelación, el regreso desde segundo plano y el aviso del segundo vencimiento.
+
+En iOS pasaron 16 pruebas de lógica en WSL. SwiftPM y xtool generaron las variantes de laboratorio e integración. Queda pendiente la revisión en el iPhone 11 con un kiosco Android. El equipo de pruebas no detectó el teléfono.
+
 ## Implementación del contrato de fichada
 
 El perfil productivo y el flujo de fichada están integrados como componentes del kiosco y los receptores, junto con el módulo Go para la API municipal. Las variantes móviles de integración usan el flujo de alta y sesión del ambiente de pruebas. Los pasos de compilación y uso están en el [README](../README.md). Queda por verificar el recorrido con un kiosco y receptores físicos contra ese ambiente.
