@@ -8,6 +8,7 @@ struct LabScreen: View {
     @State private var labTab = 0
     @State private var shareURLs: [URL] = []
     @State private var showShare = false
+    @State private var mostrarPerfilDemo = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,10 +42,16 @@ struct LabScreen: View {
         .sheet(isPresented: $showShare) {
             ShareSheet(urls: shareURLs)
         }
+        .fullScreenCover(isPresented: $mostrarPerfilDemo) {
+            PantallaPerfil(nombre: "Agente de demostración", legajo: nil, demostracion: true,
+                           cerrar: { mostrarPerfilDemo = false }, cargarMes: { asistenciaDeDemostracion($0) },
+                           cargarLicencias: { licenciasDeDemostracion($0) })
+        }
     }
 
     private var labBody: some View {
         VStack(spacing: 0) {
+            Button("Ver perfil de demostración") { mostrarPerfilDemo = true }.frame(minHeight: 44)
             Picker("Laboratorio", selection: $labTab) {
                 Text("Medición").tag(0)
                 Text("Registro").tag(1)

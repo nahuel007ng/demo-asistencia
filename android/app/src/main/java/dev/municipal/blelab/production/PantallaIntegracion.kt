@@ -16,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,6 +39,8 @@ import dev.municipal.blelab.ui.AvisoDeInterfaz
 import dev.municipal.blelab.ui.ColumnaMunicipal
 import dev.municipal.blelab.ui.MunicipalGlass
 import dev.municipal.blelab.ui.PantallaCargaMunicipal
+import dev.municipal.blelab.ui.NavegacionAgente
+import dev.municipal.blelab.ui.PantallaPerfil
 import dev.municipal.blelab.ui.RutaInicial
 import dev.municipal.blelab.ui.TransicionDePantalla
 import dev.municipal.blelab.ui.rutaDeInicio
@@ -147,7 +150,15 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
             "La sesión requiere recuperación. Contactá al responsable. Las marcaciones pendientes siguen guardadas."
         } else aviso
         TransicionDePantalla(RutaInicial.FICHADA) {
-            ProductionAttendanceScreen(servicio, modificador, nombre, avisoSesion)
+            key(identidad) {
+                NavegacionAgente(modificador, inicio = {
+                    ProductionAttendanceScreen(servicio, it, nombre, avisoSesion)
+                }, perfil = {
+                    PantallaPerfil(nombre, identidad.legajo, demostracion = false, modificador = it,
+                        cargarMes = { mes -> withContext(Dispatchers.IO) { integracion.sesion.asistenciaDelAgente(identidad, mes) } },
+                        cargarLicencias = { withContext(Dispatchers.IO) { integracion.sesion.licenciasDelAgente(identidad) } })
+                })
+            }
         }
         return
     }

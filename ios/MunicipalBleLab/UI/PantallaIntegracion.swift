@@ -18,7 +18,13 @@ struct PantallaIntegracion: View {
             if ruta == .carga {
                 PantallaCargaMunicipal()
             } else if let fichadas = modelo.fichadas {
-                ProductionAttendanceScreen(service: fichadas, nombre: modelo.nombre, avisoSesion: modelo.aviso)
+                TabView {
+                    ProductionAttendanceScreen(service: fichadas, nombre: modelo.nombre, avisoSesion: modelo.aviso)
+                        .tabItem { Label("Inicio", systemImage: "house") }
+                    PantallaPerfil(nombre: modelo.nombre, legajo: modelo.legajo, demostracion: false,
+                                   cargarMes: modelo.consultarAsistencia, cargarLicencias: { _ in try await modelo.consultarLicencias() })
+                        .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
+                }
                     .id(ObjectIdentifier(fichadas))
                     .transicionDePantalla(ruta)
             } else {
@@ -104,6 +110,7 @@ private final class ModeloIntegracion: ObservableObject {
     @Published private(set) var altaSinConfirmar = false
     @Published private(set) var lecturaLista = false
     private var identidadActual: IdentidadInstalacion?
+    var legajo: String? { identidadActual?.legajo }
     private let integracion: IntegracionIOS?
 
     init(origen: String) {
@@ -168,6 +175,16 @@ private final class ModeloIntegracion: ObservableObject {
         let identidad = identidadActual
         let verificado = try? await integracion?.sesion.nombreDelAgente()
         if !Task.isCancelled && identidad == identidadActual { nombre = verificado }
+    }
+
+    func consultarAsistencia(_ mes: MesPerfil) async throws -> [AsistenciaDiaria] {
+        guard let integracion, let identidadActual else { throw ErrorAsistencia("sesion_invalida") }
+        return try await integracion.sesion.asistenciaDelAgente(identidadActual, mes: mes)
+    }
+
+    func consultarLicencias() async throws -> [SolicitudLicencia] {
+        guard let integracion, let identidadActual else { throw ErrorAsistencia("sesion_invalida") }
+        return try await integracion.sesion.licenciasDelAgente(identidadActual)
     }
 
     func prepararReintento() {
