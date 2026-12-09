@@ -4,8 +4,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import androidx.compose.ui.graphics.toArgb
+import java.io.File
 
 class IdentidadVisualTest {
+    @Test fun elArranqueNativoUsaFondoYReservaElLogoParaLaPantallaDeCarga() {
+        val tema = File("src/main/res/values-v31/themes.xml").readText()
+        assertTrue(tema.contains("windowSplashScreenBackground\">@color/fondo_municipal"))
+        assertTrue(tema.contains("windowSplashScreenAnimatedIcon\">@android:color/transparent"))
+    }
+
     @Test fun losControlesRecibenLosColoresCuandoPrimeroSeLeeElFondoDelArranque() {
         assertEquals(PaletaOscura.fondo, MunicipalColors.background.toArgb() and 0xffffff)
         assertEquals(PaletaOscura.primario, esquemaMunicipal.primary.toArgb() and 0xffffff)

@@ -202,7 +202,7 @@ struct IsologotipoMunicipal: View {
 struct PantallaCargaMunicipal: View {
     var body: some View {
         VStack(spacing: 12) {
-            IsologotipoMunicipal().frame(maxWidth: 300)
+            IsologotipoMunicipal().aspectRatio(640.0 / 220.0, contentMode: .fit).frame(maxWidth: 300)
             Text("Cargando asistencia…")
                 .font(MunicipalType.roman(16))
                 .foregroundStyle(MunicipalColors.muted)

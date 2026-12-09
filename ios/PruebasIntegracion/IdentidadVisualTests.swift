@@ -2,6 +2,16 @@ import XCTest
 @testable import MunicipalBleLab
 
 final class IdentidadVisualTests: XCTestCase {
+    func testElArranqueNativoReservaElLogoParaLaPantallaDeCarga() throws {
+        let ios = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        for ruta in ["MunicipalBleLab/Info.plist", "XtoolInfo.plist"] {
+            let datos = try Data(contentsOf: ios.appendingPathComponent(ruta))
+            let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: datos, format: nil) as? [String: Any])
+            let arranque = try XCTUnwrap(plist["UILaunchScreen"] as? [String: Any])
+            XCTAssertNil(arranque["UIImageName"])
+        }
+    }
+
     func testPaletaInstitucionalConContrasteParaTextoYAcciones() {
         XCTAssertEqual(PaletaOscura.fondo, 0x002454)
         XCTAssertEqual(PaletaOscura.superficie, 0x001A3D)

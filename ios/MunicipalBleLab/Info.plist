@@ -49,10 +49,6 @@
 	<dict>
 		<key>UIColorName</key>
 		<string>fondo_municipal</string>
-		<key>UIImageName</key>
-		<string>isologotipo_catamarca_blanco</string>
-		<key>UIImageRespectsSafeAreaInsets</key>
-		<true/>
 	</dict>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>

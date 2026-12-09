@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -44,7 +45,7 @@ internal fun PantallaCargaMunicipal(modificador: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Image(painterResource(R.drawable.isologotipo_catamarca), contentDescription = "Catamarca Capital",
-                modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth())
+                modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(640f / 220f))
             Text("Cargando asistencia…", color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
@@ -62,9 +63,8 @@ internal fun InicioLocalMunicipal(destino: RutaInicial, contenido: @Composable (
         }
     }
     val ruta = rutaDeInicio(lecturaLista, destino)
-    TransicionDePantalla(ruta) {
-        if (ruta == RutaInicial.CARGA) PantallaCargaMunicipal() else contenido()
-    }
+    if (ruta == RutaInicial.CARGA) PantallaCargaMunicipal()
+    else TransicionDePantalla(ruta, contenido = contenido)
 }
 
 @Composable
