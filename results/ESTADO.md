@@ -1,5 +1,13 @@
 # Estado del proyecto — Sistema de asistencia municipal
 
+## Verificación de los colores del calendario y del isologotipo
+
+El 9 de diciembre de 2026 pasaron 26 pruebas del núcleo, 32 pruebas unitarias por variante Android y 2 pruebas instrumentadas por variante en un Pixel 4 virtual con Android 36.1. La revisión manual comprobó el isologotipo centrado debajo de los accesos de prueba, el calendario sin título ni símbolos, los gestos entre meses y el detalle de una licencia. Un caso de prueba mostró una tardanza, un feriado y una licencia en tres sectores del mismo día.
+
+El calendario usa el celeste institucional `#45B5DB` para las licencias aprobadas. Usa el magenta `#E77ABE` para los feriados. Queda por cotejar el magenta con el valor oficial de la marca.
+
+En iOS pasaron 21 pruebas de lógica. SwiftPM y xtool compilaron ambas variantes. Queda pendiente la revisión manual en un iPhone.
+
 ## Verificación del rediseño del perfil
 
 El 9 de diciembre de 2026 pasaron 26 pruebas unitarias de `:core` y 31 pruebas unitarias por variante de Android. En un Pixel 7 virtual con Android 36, la revisión manual comprobó los accesos de Kiosco y Laboratorio, el retrato, el desplazamiento entre meses, el límite de diciembre y el detalle de una licencia. El servicio Bluetooth de ese emulador falló al iniciar. En un Pixel 4 virtual con Android 36.1 pasaron las dos pruebas instrumentadas por variante. Las pruebas cubrieron el historial, los resultados del escaneo, el acceso al perfil, el cambio de mes y el reintento de la consulta de asistencia.
