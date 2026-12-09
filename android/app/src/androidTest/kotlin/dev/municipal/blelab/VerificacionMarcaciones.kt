@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.layout.Box
@@ -25,19 +26,29 @@ import androidx.compose.ui.platform.ComposeView
 import dev.municipal.blelab.core.LabPermissions
 import dev.municipal.blelab.core.ProductionCapture
 import dev.municipal.blelab.core.ProductionEvidence
+import dev.municipal.blelab.production.AsistenciaDiaria
+import dev.municipal.blelab.production.EstadoAsistencia
+import dev.municipal.blelab.production.EstadoLicencia
+import dev.municipal.blelab.production.MesPerfil
 import dev.municipal.blelab.production.ProductionAgent
 import dev.municipal.blelab.production.ProductionAttendanceScreen
 import dev.municipal.blelab.production.ProductionCheckIns
+import dev.municipal.blelab.production.SolicitudLicencia
 import dev.municipal.blelab.production.almacenClavesAndroid
 import dev.municipal.blelab.production.fechaEnJws
+import dev.municipal.blelab.production.fechaLegible
+import dev.municipal.blelab.production.fechaMunicipal
 import dev.municipal.blelab.production.fechaVisible
 import dev.municipal.blelab.ui.FaseEscaneo
 import dev.municipal.blelab.ui.LocalReduceMotion
 import dev.municipal.blelab.ui.MunicipalTheme
+import dev.municipal.blelab.ui.NavegacionAgente
 import dev.municipal.blelab.ui.PantallaCargaMunicipal
+import dev.municipal.blelab.ui.PantallaPerfil
 import dev.municipal.blelab.ui.VentanaEscaneo
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.io.IOException
 import java.net.URL
 import java.security.MessageDigest
 import java.util.UUID
@@ -49,23 +60,92 @@ class VerificacionMarcaciones : Instrumentation() {
     }
 
     override fun onStart() {
+        ejecutar("inicioHistorialYEscaneo", 1, ::verificar)
+        ejecutar("perfilDelAgenteYDemostracion", 2, ::verificarPerfil)
+        finish(Activity.RESULT_OK, Bundle())
+    }
+
+    private fun ejecutar(nombre: String, numero: Int, verificar: () -> Unit) {
         val prueba = Bundle().apply {
             putString("id", "VerificacionMarcaciones")
             putString("class", VerificacionMarcaciones::class.java.name)
-            putString("test", "inicioHistorialYEscaneo")
-            putInt("numtests", 1)
-            putInt("current", 1)
+            putString("test", nombre)
+            putInt("numtests", 2)
+            putInt("current", numero)
         }
         sendStatus(1, prueba)
         try {
             verificar()
             sendStatus(0, prueba)
         } catch (fallo: Throwable) {
-            runCatching { guardarCaptura("diagnostico") }
+            runCatching { guardarCaptura("diagnostico-$numero") }
             prueba.putString("stack", fallo.stackTraceToString())
             sendStatus(-2, prueba)
         }
-        finish(Activity.RESULT_OK, Bundle())
+    }
+
+    private fun verificarPerfil() {
+        val actividad = startActivitySync(Intent(targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
+        if (!BuildConfig.INTEGRACION_ASISTENCIA) {
+            tocar("Laboratorio")
+            tocar("Ver perfil de demostración")
+            esperar("Datos de demostración")
+            esperar("Asistencia")
+            guardarCaptura("perfil-demo")
+            tocar("Volver al laboratorio")
+            esperar("Ver perfil de demostración")
+        }
+
+        val hoy = fechaMunicipal()
+        val mes = MesPerfil(hoy.take(4).toInt(), hoy.substring(5, 7).toInt())
+        val fecha = mes.fecha(1)
+        val licencia = SolicitudLicencia("1", "Licencia anual", fecha, fecha, EstadoLicencia.APROBADA)
+        var consultas = 0
+        montar(actividad) {
+            NavegacionAgente(Modifier.fillMaxSize().safeDrawingPadding(), inicio = { Text("Inicio del agente", it) }, perfil = {
+                PantallaPerfil("Nahuel", "0260", demostracion = false, modificador = it, cargarMes = { seleccionado ->
+                    if (++consultas == 1) throw IOException()
+                    if (seleccionado == mes) listOf(AsistenciaDiaria(fecha, EstadoAsistencia.TARDANZA, "Feriado de prueba", "08:13"))
+                    else emptyList()
+                }, cargarLicencias = { listOf(licencia) })
+            })
+        }
+        tocar("Perfil")
+        esperar("Legajo 0260")
+        esperar("No se pudo consultar asistencia.")
+        desplazarPerfil()
+        esperar("Licencia anual")
+        esperar("Aprobada")
+        tocar("Reintentar asistencia")
+        desplazarPerfil(haciaAbajo = false)
+        esperar(mes.titulo)
+        val vecino = mes.desplazar(-1) ?: checkNotNull(mes.desplazar(1))
+        tocar(if (vecino.numero < mes.numero) "Anterior" else "Siguiente")
+        esperar(vecino.titulo)
+        tocar(if (vecino.numero < mes.numero) "Siguiente" else "Anterior")
+        esperar(mes.titulo)
+        tocar(fechaLegible(fecha))
+        esperar("Tardanza")
+        esperar("Feriado: Feriado de prueba")
+        esperar("Licencia aprobada: Licencia anual")
+        esperar("Entrada 08:13")
+        guardarCaptura("perfil-detalle")
+        tocar("Cerrar")
+        tocar("Inicio")
+        esperar("Inicio del agente")
+        runOnMainSync { actividad.finish() }
+    }
+
+    private fun desplazarPerfil(haciaAbajo: Boolean = true) {
+        val pantalla = targetContext.resources.displayMetrics
+        val arriba = pantalla.heightPixels * 2 / 7
+        val abajo = pantalla.heightPixels * 5 / 7
+        val origen = if (haciaAbajo) abajo else arriba
+        val destino = if (haciaAbajo) arriba else abajo
+        val centro = pantalla.widthPixels / 2
+        ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand("input swipe $centro $origen $centro $destino 330"))
+            .use { it.readBytes() }
     }
 
     private fun verificar() {
@@ -157,7 +237,7 @@ class VerificacionMarcaciones : Instrumentation() {
 
     private fun buscar(texto: String, nodo: AccessibilityNodeInfo? = uiAutomation.rootInActiveWindow): AccessibilityNodeInfo? {
         if (nodo == null) return null
-        if (nodo.text?.toString() == texto) return nodo
+        if (listOf(nodo.text, nodo.contentDescription).any { it?.toString()?.let { dato -> dato == texto || dato.startsWith("$texto. ") } == true }) return nodo
         return (0 until nodo.childCount).firstNotNullOfOrNull { buscar(texto, nodo.getChild(it)) }
     }
 
