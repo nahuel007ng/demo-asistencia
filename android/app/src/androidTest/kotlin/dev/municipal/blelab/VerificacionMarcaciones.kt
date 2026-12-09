@@ -1,0 +1,183 @@
+package dev.municipal.blelab
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import dev.municipal.blelab.core.LabPermissions
+import dev.municipal.blelab.core.ProductionCapture
+import dev.municipal.blelab.core.ProductionEvidence
+import dev.municipal.blelab.production.ProductionAgent
+import dev.municipal.blelab.production.ProductionAttendanceScreen
+import dev.municipal.blelab.production.ProductionCheckIns
+import dev.municipal.blelab.production.almacenClavesAndroid
+import dev.municipal.blelab.production.fechaEnJws
+import dev.municipal.blelab.production.fechaVisible
+import dev.municipal.blelab.ui.FaseEscaneo
+import dev.municipal.blelab.ui.LocalReduceMotion
+import dev.municipal.blelab.ui.MunicipalTheme
+import dev.municipal.blelab.ui.PantallaCargaMunicipal
+import dev.municipal.blelab.ui.VentanaEscaneo
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.net.URL
+import java.security.MessageDigest
+import java.util.UUID
+
+class VerificacionMarcaciones : Instrumentation() {
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        start()
+    }
+
+    override fun onStart() {
+        val prueba = Bundle().apply {
+            putString("id", "VerificacionMarcaciones")
+            putString("class", VerificacionMarcaciones::class.java.name)
+            putString("test", "inicioHistorialYEscaneo")
+            putInt("numtests", 1)
+            putInt("current", 1)
+        }
+        sendStatus(1, prueba)
+        try {
+            verificar()
+            sendStatus(0, prueba)
+        } catch (fallo: Throwable) {
+            runCatching { guardarCaptura("diagnostico") }
+            prueba.putString("stack", fallo.stackTraceToString())
+            sendStatus(-2, prueba)
+        }
+        finish(Activity.RESULT_OK, Bundle())
+    }
+
+    private fun verificar() {
+        val paquete = targetContext.packageName
+        for (permiso in LabPermissions.forCheckIn(Build.VERSION.SDK_INT)) {
+            uiAutomation.grantRuntimePermission(paquete, permiso)
+        }
+        val actividad = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val clave = ByteArray(32) { 42 }
+        val trama = ProductionEvidence.frame("kiosco-pruebas", "clave-pruebas", 100, clave, clave, clave)
+        val captura = ProductionCapture()
+        check(captura.onQr("QR ajeno al kiosco", 50) == null)
+        check(captura.onQr(trama.text, 100) == null)
+        val par = checkNotNull(captura.onBle(trama.ble, 200))
+
+        montar(actividad) { PantallaCargaMunicipal() }
+        esperar("Cargando asistencia…")
+        guardarCaptura("carga")
+
+        val agente = UUID.randomUUID().toString()
+        val alias = "verificacion.$agente"
+        val ambito = ProductionEvidence.encode(MessageDigest.getInstance("SHA-256").digest("verificacion\u0000$agente".toByteArray()))
+        val servicio = ProductionCheckIns(targetContext, URL("https://example.invalid"), "verificacion",
+            ProductionAgent(agente, "verificacion", { null }, alias))
+        val ahora = System.currentTimeMillis() / 60_000 * 60_000
+        try {
+            runBlocking {
+                servicio.enrollmentPublicKey()
+                val reciente = servicio.enqueue("entrada", par, ahora)
+                val anterior = servicio.enqueue("salida", par, ahora - 8 * 86_400_000L)
+                check(fechaEnJws(reciente.jws, reciente.id) == ahora)
+                check(servicio.synchronize().associate { it.id to it.fechaCaptura } ==
+                    mapOf(reciente.id to ahora, anterior.id to ahora - 8 * 86_400_000L))
+            }
+            montar(actividad) { ProductionAttendanceScreen(servicio, Modifier.fillMaxSize().safeDrawingPadding(), nombre = "Nahuel") }
+            esperar("Te damos la bienvenida, Nahuel")
+            esperar("Marcaciones recientes")
+            esperar(fechaVisible(ahora))
+            check(buscar(fechaVisible(ahora - 8 * 86_400_000L)) == null)
+            guardarCaptura("historial")
+            tocar("Entrada")
+            esperar(FaseEscaneo.LEYENDO.mensaje)
+            check(buscar("Marcaciones recientes") == null)
+            guardarCaptura("escaneo")
+            tocar("Cancelar")
+            esperar("Marcaciones recientes")
+            tocar("Salida")
+            esperar(FaseEscaneo.ERROR.mensaje, 17_000)
+            guardarCaptura("error")
+            esperar("No se detectó un par válido de QR y Bluetooth. Intentá de nuevo.")
+
+            montar(actividad) {
+                var fase by remember { mutableStateOf<FaseEscaneo?>(FaseEscaneo.LEYENDO) }
+                fase?.let { actual ->
+                    VentanaEscaneo(actual, cancelar = { fase = null }, cerrar = { fase = null }, camara = { modificador ->
+                        Box(modificador, contentAlignment = Alignment.BottomCenter) {
+                            Button(onClick = {
+                                val intento = ProductionCapture()
+                                intento.onQr(trama.text, 100)
+                                if (intento.onBle(trama.ble, 200) != null) fase = FaseEscaneo.CORRECTO
+                            }) { Text("Leer datos de prueba") }
+                        }
+                    })
+                }
+            }
+            tocar("Leer datos de prueba")
+            esperar(FaseEscaneo.CORRECTO.mensaje)
+            guardarCaptura("correcto")
+        } finally {
+            montar(actividad) {}
+            waitForIdleSync()
+            File(targetContext.noBackupFilesDir, "fichadas/$ambito").deleteRecursively()
+            almacenClavesAndroid().apply {
+                deleteEntry(alias)
+                deleteEntry("fichadas.queue.$ambito")
+            }
+        }
+    }
+
+    private fun montar(actividad: MainActivity, contenido: @Composable () -> Unit) {
+        runOnMainSync {
+            actividad.setContentView(ComposeView(actividad).apply {
+                setContent {
+                    MunicipalTheme { CompositionLocalProvider(LocalReduceMotion provides true, content = contenido) }
+                }
+            })
+        }
+    }
+
+    private fun buscar(texto: String, nodo: AccessibilityNodeInfo? = uiAutomation.rootInActiveWindow): AccessibilityNodeInfo? {
+        if (nodo == null) return null
+        if (nodo.text?.toString() == texto) return nodo
+        return (0 until nodo.childCount).firstNotNullOfOrNull { buscar(texto, nodo.getChild(it)) }
+    }
+
+    private fun esperar(texto: String, plazo: Long = 5_000): AccessibilityNodeInfo {
+        val limite = SystemClock.elapsedRealtime() + plazo
+        do {
+            buscar(texto)?.let { return it }
+            SystemClock.sleep(40)
+        } while (SystemClock.elapsedRealtime() < limite)
+        error("No apareció «$texto»")
+    }
+
+    private fun tocar(texto: String) {
+        val control = generateSequence(esperar(texto)) { it.parent }.first { it.isClickable }
+        check(control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "No se pudo tocar «$texto»" }
+    }
+
+    private fun guardarCaptura(nombre: String) {
+        val imagen = uiAutomation.takeScreenshot() ?: error("No se pudo capturar $nombre")
+        File(targetContext.cacheDir, "verificacion-$nombre.png").outputStream().use { imagen.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        imagen.recycle()
+    }
+}
