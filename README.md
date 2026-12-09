@@ -18,6 +18,8 @@ Para rotar la clave del kiosco, detené la emisión y tocá **Cargar otra clave*
 
 El laboratorio abre en Kiosco, Marcar y Laboratorio en Android. En iOS abre en Marcar y Laboratorio. La pestaña **Laboratorio** conserva la medición y la exportación.
 
+Si querés recorrer el nuevo perfil con datos ficticios, abrí **Laboratorio** y tocá **Ver perfil de demostración**. En **Asistencia · Pruebas**, abrí **Perfil** después del alta para consultar los datos de tu cuenta cuando la API municipal publique las rutas. [Contrato del perfil](protocol/CONTRATO_PERFIL.md)
+
 Los bytes del laboratorio están en [`protocol/SPEC.md`](protocol/SPEC.md). El procedimiento de campo está en [`results/PLAN_DE_PRUEBAS.md`](results/PLAN_DE_PRUEBAS.md).
 
 ## Apariencia y accesibilidad

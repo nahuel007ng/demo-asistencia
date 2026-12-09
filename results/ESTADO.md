@@ -1,5 +1,11 @@
 # Estado del proyecto — Sistema de asistencia municipal
 
+## Verificación del perfil del agente
+
+El 9 de diciembre de 2026 pasaron las pruebas unitarias y las instrumentadas de ambas variantes Android en un Pixel 7 virtual con Android 36. La prueba comprobó el acceso al perfil, el reintento de asistencia con licencias disponibles y el detalle de un día. En la revisión manual pasaron los gestos entre meses, el límite de diciembre, el detalle de una licencia futura y la consulta de los estados de licencia. Estas pruebas usaron datos ficticios.
+
+En iOS pasaron 20 pruebas de lógica en WSL. SwiftPM y xtool generaron ambas variantes. Queda pendiente la revisión manual en el iPhone 11 porque el equipo no detectó el teléfono. La verificación con datos reales depende de las rutas del [contrato de perfil](../protocol/CONTRATO_PERFIL.md). Durante la compilación, la URL configurada del ambiente de pruebas devolvió `404` en `/v1/meta`.
+
 ## Verificación de la interfaz móvil
 
 El 8 de diciembre de 2026 pasaron las pruebas unitarias de Android y la prueba instrumentada de ambas variantes en un Pixel 7 virtual con Android 36. La prueba usó un perfil y registros locales de prueba. Reprodujo el fallo con la cámara del emulador y el verde con un par QR y BLE controlado. La revisión manual en el emulador cubrió el arranque, el historial, el marco del escáner, la cancelación, el regreso desde segundo plano y el aviso del segundo vencimiento.
