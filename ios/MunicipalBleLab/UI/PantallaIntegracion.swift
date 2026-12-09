@@ -18,7 +18,7 @@ struct PantallaIntegracion: View {
             if ruta == .carga {
                 PantallaCargaMunicipal()
             } else if let fichadas = modelo.fichadas {
-                ProductionAttendanceScreen(service: fichadas, legajo: modelo.legajo, avisoSesion: modelo.aviso)
+                ProductionAttendanceScreen(service: fichadas, nombre: modelo.nombre, avisoSesion: modelo.aviso)
                     .transicionDePantalla(ruta)
             } else {
                 formulario.transicionDePantalla(ruta)
@@ -96,12 +96,13 @@ struct PantallaIntegracion: View {
 @MainActor
 private final class ModeloIntegracion: ObservableObject {
     @Published private(set) var fichadas: ProductionCheckIns?
-    @Published private(set) var legajo: String?
+    @Published private(set) var nombre: String?
     @Published private(set) var aviso: String?
     @Published private(set) var ocupado = true
     @Published private(set) var mostrarFormulario = false
     @Published private(set) var altaSinConfirmar = false
     @Published private(set) var lecturaLista = false
+    private var identidadActual: IdentidadInstalacion?
     private let integracion: IntegracionIOS?
 
     init(origen: String) {
@@ -122,8 +123,11 @@ private final class ModeloIntegracion: ObservableObject {
             let estado = try await integracion.sesion.estado()
             altaSinConfirmar = estado.altaSinConfirmar
             if let identidad = estado.sesion?.identidad {
-                if fichadas == nil { fichadas = try integracion.fichadas(identidad) }
-                legajo = identidad.legajo
+                if identidadActual != identidad {
+                    nombre = nil
+                    fichadas = try integracion.fichadas(identidad)
+                    identidadActual = identidad
+                }
                 mostrarFormulario = false
                 await actualizarAviso()
             } else if estado.altaSinConfirmar {
@@ -152,7 +156,9 @@ private final class ModeloIntegracion: ObservableObject {
     }
 
     func actualizarPerfil() async {
-        if let verificado = try? await integracion?.sesion.perfil() { legajo = verificado }
+        let identidad = identidadActual
+        let verificado = try? await integracion?.sesion.nombreDelAgente()
+        if !Task.isCancelled && identidad == identidadActual { nombre = verificado }
     }
 
     func prepararReintento() {

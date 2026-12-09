@@ -7,12 +7,12 @@ public struct ProductionAttendanceScreen: View {
     @StateObject private var model: ProductionAttendanceModel
     @Environment(\.scenePhase) private var scene
     @Environment(\.dynamicTypeSize) private var tamanoLetra
-    private let legajo: String?
+    private let nombre: String?
     private let avisoSesion: String?
 
-    public init(service: ProductionCheckIns, legajo: String? = nil, avisoSesion: String? = nil) {
+    public init(service: ProductionCheckIns, nombre: String? = nil, avisoSesion: String? = nil) {
         _model = StateObject(wrappedValue: ProductionAttendanceModel(service: service))
-        self.legajo = legajo
+        self.nombre = nombre
         self.avisoSesion = avisoSesion
     }
 
@@ -20,12 +20,11 @@ public struct ProductionAttendanceScreen: View {
         ScrollViewReader { lector in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    Text(nombre.map { "Te damos la bienvenida, \($0)" } ?? "Te damos la bienvenida")
+                        .font(MunicipalType.bold(32, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
                     if let resultado = model.resultado {
                         PanelResultadoFichada(resultado: resultado)
-                    } else {
-                        Text("Marcar asistencia").font(MunicipalType.bold(32, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
                     }
-                    if let legajo { Text("Legajo \(legajo)").font(MunicipalType.roman(16)).foregroundStyle(MunicipalColors.muted) }
                     if let avisoSesion { AvisoDeInterfaz(texto: avisoSesion) }
                     if model.requiereAjustes { Button("Abrir ajustes de la app") { openAppSettings() } }
                     if !model.message.isEmpty { Text(model.message).font(MunicipalType.roman(16)).foregroundStyle(MunicipalColors.muted) }

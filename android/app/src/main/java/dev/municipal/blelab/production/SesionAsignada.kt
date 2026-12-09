@@ -157,7 +157,7 @@ internal class SesionAsignada(
         }
     }
 
-    @Synchronized fun perfil(): String? {
+    @Synchronized fun nombreDelAgente(): String? {
         val sesion = leer().sesion ?: return null
         val acceso = token(false) ?: return null
         val datos = solicitar(SolicitudAsistencia("/v1/me", cabeceras + ("Authorization" to "Bearer $acceso"))).exigir(200)
@@ -166,7 +166,7 @@ internal class SesionAsignada(
         if (legajo != sesion.identidad.legajo || dispositivo != sesion.identidad.identificadorDispositivo) {
             throw ErrorAsistencia("respuesta_invalida")
         }
-        return legajo
+        return (datos["nombre"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     private fun errorDeAlta(respuesta: RespuestaAsistencia): ErrorAsistencia? {

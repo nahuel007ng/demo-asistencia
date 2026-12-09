@@ -108,10 +108,10 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
     var legajo by rememberSaveable { mutableStateOf("") }
     var codigo by remember { mutableStateOf("") }
     var consultando by remember { mutableStateOf(true) }
-    var perfil by remember { mutableStateOf<String?>(null) }
     var confirmarReintento by remember { mutableStateOf(false) }
     val corrutinas = rememberCoroutineScope()
     val identidad = estado?.sesion?.identidad
+    var nombre by remember(identidad) { mutableStateOf<String?>(null) }
     val ciclo = LocalLifecycleOwner.current.lifecycle
     suspend fun leerEstado() {
         try {
@@ -129,11 +129,11 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
     LaunchedEffect(identidad, ciclo) {
         if (identidad != null) ciclo.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
-                perfil = withContext(Dispatchers.IO) { integracion.sesion.perfil() }
+                nombre = withContext(Dispatchers.IO) { integracion.sesion.nombreDelAgente() }
             } catch (cancelacion: CancellationException) {
                 throw cancelacion
             } catch (_: Exception) {
-                perfil = null
+                nombre = null
             }
             while (true) {
                 leerEstado()
@@ -147,7 +147,7 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
             "La sesión requiere recuperación. Contactá al responsable. Las marcaciones pendientes siguen guardadas."
         } else aviso
         TransicionDePantalla(RutaInicial.FICHADA) {
-            ProductionAttendanceScreen(servicio, modificador, perfil ?: identidad.legajo, avisoSesion)
+            ProductionAttendanceScreen(servicio, modificador, nombre, avisoSesion)
         }
         return
     }

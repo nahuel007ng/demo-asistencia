@@ -244,7 +244,7 @@ actor SesionAsignada {
         return acceso
     }
 
-    func perfil() async throws -> String? {
+    func nombreDelAgente() async throws -> String? {
         guard let sesion = try leer().sesion, let acceso = await token(forzar: false) else { return nil }
         var cabecerasPerfil = cabeceras
         cabecerasPerfil["Authorization"] = "Bearer " + acceso
@@ -253,7 +253,8 @@ actor SesionAsignada {
               legajo == sesion.identidad.legajo, dispositivo.lowercased() == sesion.identidad.identificadorDispositivo else {
             throw ErrorAsistencia("respuesta_invalida")
         }
-        return legajo
+        let nombre = (datos["nombre"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return nombre?.isEmpty == false ? nombre : nil
     }
 
     private func renovar(_ anterior: EstadoInstalacion, sesion: CredencialesInstalacion) async -> String? {

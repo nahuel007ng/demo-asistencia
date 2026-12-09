@@ -73,6 +73,10 @@ La guía del responsable de backend, revisión `1.0.0-draft.19`, define el alta 
 
 En el ambiente de pruebas, `POST /v1/enrolamientos` devuelve `422 REQUEST_INVALIDO` cuando falla la validación del formato. El cuerpo incluye `request_id` y puede indicar el campo rechazado en `errors[].pointer`. La app informa el rechazo y permite corregir los datos. Si la respuesta queda sin confirmar, el responsable verifica el intento antes de preparar el reintento.
 
+### Nombre del agente
+
+Para personalizar la bienvenida, agregá el campo opcional `nombre` al JSON de `GET /v1/me`. Devolvé el nombre para mostrar tal como figura en el padrón del agente de la sesión. La app verifica `legajo` y `device_id` antes de usar el campo. Si el nombre falta, tiene otro tipo o queda vacío al quitar los espacios de los extremos, la app muestra un saludo genérico.
+
 Para el responsable de backend. Confirmar los dos bordes de vigencia en la guía. Este contrato cambia a modo diferido en el límite de 15 segundos y calcula el desfase contra la última ventana del par. La guía usa «hasta 15 s» y menciona la ventana del QR para el desfase. La app toma el modo y la decisión del recibo de la API.
 
 ## Evidencia del kiosco

@@ -21,6 +21,20 @@ class SesionAsignadaTest {
         RespuestaAsistencia(201, mapOf("legajo" to "0001", "device_id" to dispositivo, "server_time_ms" to hora) + tokens())
     }
     private var respuestaRenovacion: () -> RespuestaAsistencia = { RespuestaAsistencia(200, tokens()) }
+    private var perfil: Map<String, Any> = emptyMap()
+
+    @Test fun elNombreSeLeeSoloDelPerfilDeLaInstalacion() {
+        val sesion = sesion()
+        sesion.enrolar("0001", "codigo-prueba")
+        perfil = mapOf("legajo" to "0001", "device_id" to dispositivo, "nombre" to "  Nahuel ")
+        assertEquals("Nahuel", sesion.nombreDelAgente())
+        perfil = perfil + ("nombre" to "  ")
+        assertNull(sesion.nombreDelAgente())
+        perfil = perfil + ("nombre" to 42)
+        assertNull(sesion.nombreDelAgente())
+        perfil = perfil + ("legajo" to "9999")
+        assertTrue(runCatching { sesion.nombreDelAgente() }.exceptionOrNull() is ErrorAsistencia)
+    }
 
     @Test fun elAltaFirmaElNonceYConservaLaClaveLocal() {
         val sesion = sesion()
@@ -134,6 +148,7 @@ class SesionAsignadaTest {
                     "nonce" to "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"))
                 "/v1/enrolamientos" -> respuestaAlta()
                 "/v1/time" -> RespuestaAsistencia(200, mapOf("server_time_ms" to hora))
+                "/v1/me" -> RespuestaAsistencia(200, perfil)
                 "/v1/auth/token" -> respuestaRenovacion()
                 else -> error("Ruta inesperada")
             }

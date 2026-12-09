@@ -3,6 +3,28 @@ import XCTest
 @testable import MunicipalBleLab
 
 final class SesionAsignadaTests: XCTestCase {
+    func testLeeElNombreSoloDelPerfilDeLaInstalacion() async throws {
+        let entorno = EntornoSesion()
+        let sesion = entorno.crearSesion()
+        _ = try await sesion.enrolar(legajo: "0001", codigo: "codigo-prueba")
+        entorno.perfil = ["legajo": "0001", "device_id": entorno.dispositivo, "nombre": "  Nahuel "]
+        let nombre = try await sesion.nombreDelAgente()
+        XCTAssertEqual(nombre, "Nahuel")
+        entorno.perfil["nombre"] = "  "
+        let vacio = try await sesion.nombreDelAgente()
+        XCTAssertNil(vacio)
+        entorno.perfil["nombre"] = 42
+        let invalido = try await sesion.nombreDelAgente()
+        XCTAssertNil(invalido)
+        entorno.perfil["legajo"] = "9999"
+        do {
+            _ = try await sesion.nombreDelAgente()
+            XCTFail("El perfil pertenece a otro legajo")
+        } catch let error as ErrorAsistencia {
+            XCTAssertEqual(error.codigo, "respuesta_invalida")
+        }
+    }
+
     func testFirmaElNonceDecodificadoYConservaLaClave() async throws {
         let entorno = EntornoSesion()
         let sesion = entorno.crearSesion()
@@ -120,6 +142,7 @@ private final class EntornoSesion {
     var perderAlta = false
     var codigoInvalido = false
     var legajoInvalido = false
+    var perfil: [String: Any] = [:]
 
     func crearSesion() -> SesionAsignada {
         SesionAsignada(solicitar: solicitar, leer: { self.persistido }, guardar: { self.persistido = $0 },
@@ -134,6 +157,7 @@ private final class EntornoSesion {
         case "/v1/meta": return RespuestaAsistencia(200, ["min_app_version": ["ios": "0.1.0"],
                                                          "baliza": ["uuid": "A60C6017-68BD-491A-AD3D-0B0294B6A2CC"]])
         case "/v1/time": return RespuestaAsistencia(200, ["server_time_ms": hora])
+        case "/v1/me": return RespuestaAsistencia(200, perfil)
         case "/v1/enrolamientos/desafios":
             return RespuestaAsistencia(201, ["desafio_id": UUID().uuidString,
                                              "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"])

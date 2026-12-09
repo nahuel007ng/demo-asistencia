@@ -99,7 +99,7 @@ data class ProductionKiosk(
 
 @Composable
 fun ProductionAttendanceScreen(
-    service: ProductionCheckIns, modifier: Modifier = Modifier, legajo: String? = null, avisoSesion: String? = null,
+    service: ProductionCheckIns, modifier: Modifier = Modifier, nombre: String? = null, avisoSesion: String? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -217,9 +217,11 @@ fun ProductionAttendanceScreen(
         if (resultado != null) desplazamiento.scrollTo(0)
     }
     ColumnaMunicipal(modifier, ancho = 680, desplazamiento = desplazamiento) {
+        Text(
+            nombre?.let { "Te damos la bienvenida, $it" } ?: "Te damos la bienvenida",
+            style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() },
+        )
         if (resultado != null) PanelResultadoFichada(resultado)
-        else Text("Marcar asistencia", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
-        if (legajo != null) Text("Legajo $legajo", color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge)
         if (avisoSesion != null) AvisoDeInterfaz(avisoSesion, Modifier.fillMaxWidth())
         if (falloDelIntento != null && missing(context, permissions).isNotEmpty()) AccionAjustesDeLaApp()
         if (message.isNotEmpty()) Text(message, color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge)
