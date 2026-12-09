@@ -1,5 +1,17 @@
 # Estado del proyecto — Sistema de asistencia municipal
 
+## Verificación del rediseño del perfil
+
+El 9 de diciembre de 2026 pasaron 26 pruebas unitarias de `:core` y 31 pruebas unitarias por variante de Android. En un Pixel 7 virtual con Android 36, la revisión manual comprobó los accesos de Kiosco y Laboratorio, el retrato, el desplazamiento entre meses, el límite de diciembre y el detalle de una licencia. El servicio Bluetooth de ese emulador falló al iniciar. En un Pixel 4 virtual con Android 36.1 pasaron las dos pruebas instrumentadas por variante. Las pruebas cubrieron el historial, los resultados del escaneo, el acceso al perfil, el cambio de mes y el reintento de la consulta de asistencia.
+
+En iOS pasaron las 20 pruebas de lógica. SwiftPM y xtool compilaron ambas variantes e incluyeron el retrato en sus paquetes. Queda pendiente la revisión manual en un iPhone. La API del ambiente de integración devolvió `404` en `/v1/meta`. Queda pendiente comprobar los datos reales del perfil y la foto de la cuenta.
+
+### Retrato de demostración
+
+El retrato ficticio se generó con la herramienta integrada ImageGen. Se guardó en los recursos de [Android](../android/app/src/main/res/drawable-nodpi/retrato_juan_perez.jpg) y de [iOS](../ios/MunicipalBleLab/IdentidadMunicipal.xcassets/retrato_juan_perez.imageset/retrato_juan_perez.jpg).
+
+> Fotografía cuadrada para el avatar de una app municipal. Retrato corporativo realista de un empleado argentino ficticio llamado Juan Perez, de unos 35 años, cabello oscuro corto, camisa azul lisa y expresión amable natural. Cabeza centrada, hombros visibles, encuadre holgado para recorte circular, luz de ventana suave y fondo azul grisáceo liso. Una persona. Sin texto, sin logos y sin marcas de agua.
+
 ## Verificación del perfil del agente
 
 El 9 de diciembre de 2026 pasaron las pruebas unitarias y las instrumentadas de ambas variantes Android en un Pixel 7 virtual con Android 36. La prueba comprobó el acceso al perfil, el reintento de asistencia con licencias disponibles y el detalle de un día. En la revisión manual pasaron los gestos entre meses, el límite de diciembre, el detalle de una licencia futura y la consulta de los estados de licencia. Estas pruebas usaron datos ficticios.
