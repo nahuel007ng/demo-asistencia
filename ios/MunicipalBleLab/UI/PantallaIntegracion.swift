@@ -19,9 +19,9 @@ struct PantallaIntegracion: View {
                 PantallaCargaMunicipal()
             } else if let fichadas = modelo.fichadas {
                 TabView {
-                    ProductionAttendanceScreen(service: fichadas, nombre: modelo.nombre, avisoSesion: modelo.aviso)
-                        .tabItem { Label("Inicio", systemImage: "house") }
-                    PantallaPerfil(nombre: modelo.nombre, legajo: modelo.legajo, demostracion: false,
+                    ProductionAttendanceScreen(service: fichadas, nombre: modelo.perfil?.nombre, avisoSesion: modelo.aviso)
+                        .tabItem { Label("Marcar", systemImage: "qrcode.viewfinder") }
+                    PantallaPerfil(nombre: modelo.perfil?.nombre, legajo: modelo.legajo, demostracion: false, foto: modelo.perfil?.foto,
                                    cargarMes: modelo.consultarAsistencia, cargarLicencias: { _ in try await modelo.consultarLicencias() })
                         .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
                 }
@@ -103,7 +103,7 @@ struct PantallaIntegracion: View {
 @MainActor
 private final class ModeloIntegracion: ObservableObject {
     @Published private(set) var fichadas: ProductionCheckIns?
-    @Published private(set) var nombre: String?
+    @Published private(set) var perfil: PerfilSesion?
     @Published private(set) var aviso: String?
     @Published private(set) var ocupado = true
     @Published private(set) var mostrarFormulario = false
@@ -132,7 +132,7 @@ private final class ModeloIntegracion: ObservableObject {
             altaSinConfirmar = estado.altaSinConfirmar
             if let identidad = estado.sesion?.identidad {
                 if identidadActual != identidad {
-                    nombre = nil
+                    perfil = nil
                     fichadas = try integracion.fichadas(identidad)
                     identidadActual = identidad
                 }
@@ -153,7 +153,7 @@ private final class ModeloIntegracion: ObservableObject {
 
     private func limpiarPerfil() {
         identidadActual = nil
-        nombre = nil
+        perfil = nil
         fichadas = nil
     }
 
@@ -173,8 +173,8 @@ private final class ModeloIntegracion: ObservableObject {
 
     func actualizarPerfil() async {
         let identidad = identidadActual
-        let verificado = try? await integracion?.sesion.nombreDelAgente()
-        if !Task.isCancelled && identidad == identidadActual { nombre = verificado }
+        let verificado = try? await integracion?.sesion.perfilDelAgente()
+        if !Task.isCancelled && identidad == identidadActual { perfil = verificado }
     }
 
     func consultarAsistencia(_ mes: MesPerfil) async throws -> [AsistenciaDiaria] {

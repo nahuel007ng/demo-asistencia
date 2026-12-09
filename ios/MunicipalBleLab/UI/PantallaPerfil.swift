@@ -1,10 +1,12 @@
 import SwiftUI
+import UIKit
+import ImageIO
 
 struct PantallaPerfil: View {
     let nombre: String?
     let legajo: String?
     let demostracion: Bool
-    var cerrar: (() -> Void)?
+    var foto: Data?
     let cargarMes: (MesPerfil) async throws -> [AsistenciaDiaria]
     let cargarLicencias: (Int) async throws -> [SolicitudLicencia]
     @Environment(\.scenePhase) private var escena
@@ -15,22 +17,19 @@ struct PantallaPerfil: View {
         GeometryReader { espacio in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if let cerrar { Button("Volver al laboratorio", action: cerrar).frame(minHeight: 44) }
                     Text("Perfil").font(MunicipalType.bold(32, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
-                    if demostracion { AvisoDeInterfaz(texto: "Datos de demostración") }
-                    if nombre != nil || legajo != nil {
-                        VStack(alignment: .leading, spacing: 4) {
-                            if let nombre { Text(nombre).font(MunicipalType.bold(22, relativeTo: .title2)) }
-                            if let legajo { Text("Legajo \(legajo)").foregroundStyle(MunicipalColors.muted) }
-                        }
-                        .padding(16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .municipalGlass()
+                    VStack(spacing: 6) {
+                        retrato
+                        if let nombre { Text(nombre).font(MunicipalType.bold(24, relativeTo: .title2)).multilineTextAlignment(.center) }
+                        if let legajo { Text("Legajo \(legajo)").foregroundStyle(MunicipalColors.muted) }
+                        if demostracion { Text("Datos de demostración").font(MunicipalType.medium(14)).foregroundStyle(MunicipalColors.muted) }
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 6)
                     let anio = Int(hoy.prefix(4)) ?? 1
                     let mes = Int(hoy.dropFirst(5).prefix(2)) ?? 1
                     PerfilDelAnio(anio: anio, mesActual: mes, hoy: hoy,
-                                  vistaLista: espacio.size.width < 355 || tamanoLetra.isAccessibilitySize,
+                                  vistaLista: espacio.size.width < 322 || tamanoLetra >= .xxLarge,
                                   cargarMes: cargarMes, cargarLicencias: cargarLicencias)
                         .id(anio)
                 }
@@ -43,6 +42,31 @@ struct PantallaPerfil: View {
         .tint(MunicipalColors.sky)
         .background(MunicipalColors.background.ignoresSafeArea())
         .onChange(of: escena) { fase in if fase == .active { hoy = fechaMunicipal() } }
+    }
+
+    private var retrato: some View {
+        ZStack {
+            Circle().fill(MunicipalColors.surface)
+            if let imagen = imagenDelAgente() {
+                Image(uiImage: imagen).resizable().scaledToFill()
+                    .accessibilityLabel(nombre.map { "Foto de \($0)" } ?? "Foto del empleado")
+            } else {
+                Image(systemName: "person.fill").font(.system(size: 32)).foregroundStyle(MunicipalColors.muted)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(width: 84, height: 84)
+        .clipShape(Circle())
+    }
+
+    private func imagenDelAgente() -> UIImage? {
+        if demostracion { return UIImage(named: "retrato_juan_perez") ?? UIImage(named: "retrato_juan_perez.jpg") }
+        guard let foto, let fuente = CGImageSourceCreateWithData(foto as CFData, nil),
+              let propiedades = CGImageSourceCopyPropertiesAtIndex(fuente, 0, nil) as? [CFString: Any],
+              let ancho = propiedades[kCGImagePropertyPixelWidth] as? Int,
+              let alto = propiedades[kCGImagePropertyPixelHeight] as? Int,
+              (1...256).contains(ancho), (1...256).contains(alto) else { return nil }
+        return UIImage(data: foto)
     }
 }
 
@@ -97,6 +121,7 @@ private struct PerfilDelAnio: View {
                 Button { moverMes(1) } label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44) }
                     .disabled(mesVisible.desplazar(1) == nil).accessibilityLabel("Mes siguiente")
             }
+            EstadoDeConsulta(consulta: asistencia[mesVisible] ?? ConsultaPerfil(), seccion: "asistencia") { reintentarMes += 1 }
             if vistaLista {
                 LazyVStack(alignment: .leading, spacing: 3) {
                     ForEach(semanas(mesVisible).flatMap { $0.compactMap { $0 } }) { dia in
@@ -113,10 +138,9 @@ private struct PerfilDelAnio: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 330)
+                .frame(height: 324)
             }
             leyenda
-            EstadoDeConsulta(consulta: asistencia[mesVisible] ?? ConsultaPerfil(), seccion: "asistencia") { reintentarMes += 1 }
         }
         .padding(12)
         .municipalGlass()
@@ -134,21 +158,26 @@ private struct PerfilDelAnio: View {
     private func calendario(_ mes: MesPerfil) -> some View {
         let dias = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
         let semanas = semanas(mes)
-        return VStack(spacing: 3) {
-            ForEach(dias.indices, id: \.self) { posicion in
-                HStack(spacing: 2) {
-                    Text(dias[posicion]).font(MunicipalType.roman(11, relativeTo: .caption))
-                        .foregroundStyle(MunicipalColors.muted).frame(width: 25, alignment: .leading).accessibilityHidden(true)
-                    ForEach(semanas.indices, id: \.self) { semana in
+        return VStack(spacing: 2) {
+            HStack(spacing: 0) {
+                ForEach(dias, id: \.self) { dia in
+                    Text(dia).font(MunicipalType.medium(12, relativeTo: .caption)).foregroundStyle(MunicipalColors.muted)
+                        .frame(maxWidth: .infinity).padding(.bottom, 6)
+                }
+            }
+            ForEach(semanas.indices, id: \.self) { semana in
+                HStack(spacing: 0) {
+                    ForEach(dias.indices, id: \.self) { posicion in
                         if let dia = semanas[semana][posicion] {
                             CeldaPerfil(dia: dia, hoy: dia.fecha == hoy) { diaElegido = dia }
                         } else {
-                            Color.clear.frame(maxWidth: .infinity, minHeight: 44).accessibilityHidden(true)
+                            Color.clear.frame(maxWidth: .infinity).frame(height: 48).accessibilityHidden(true)
                         }
                     }
                 }
             }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private var leyenda: some View {
@@ -232,19 +261,22 @@ private struct CeldaPerfil: View {
     let elegir: () -> Void
 
     var body: some View {
-        let color = dia.estado.map(colorAsistencia) ?? MunicipalColors.muted
-        let borde = hoy ? MunicipalColors.sky : color.opacity(dia.finDeSemana || dia.estado != nil ? 0.65 : 0.21)
-        let forma = RoundedRectangle(cornerRadius: 8)
+        let fondo = dia.estado.map { colorAsistencia($0).opacity($0 == .tardanza ? 0.86 : 0.68) }
+            ?? MunicipalColors.muted.opacity(dia.finDeSemana ? 0.18 : 0.08)
+        let tinta = dia.estado == .tardanza ? MunicipalColors.surface : MunicipalColors.ink
         let indicios = [dia.estado?.simbolo, dia.feriado == nil ? nil : "F", dia.licencias.isEmpty ? nil : "L"].compactMap { $0 }
         Button(action: elegir) {
-            VStack(spacing: 0) {
-                Text(String(dia.numero)).font(MunicipalType.medium(14, relativeTo: .subheadline))
-                if !indicios.isEmpty { Text(indicios.joined(separator: " ")).font(MunicipalType.roman(11, relativeTo: .caption)) }
+            VStack(spacing: 1) {
+                Text(String(dia.numero)).font(MunicipalType.medium(14, relativeTo: .subheadline)).foregroundStyle(tinta)
+                    .frame(width: 34, height: 34).background(fondo, in: Circle())
+                    .overlay { if hoy { Circle().strokeBorder(MunicipalColors.action, lineWidth: 2) } }
+                if !indicios.isEmpty {
+                    Text(indicios.joined(separator: " ")).font(MunicipalType.roman(9, relativeTo: .caption))
+                        .foregroundStyle(MunicipalColors.muted)
+                }
             }
-            .foregroundStyle(MunicipalColors.ink)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(color.opacity(dia.estado == nil ? 0.04 : 0.22), in: forma)
-            .overlay { forma.strokeBorder(borde, lineWidth: hoy ? 2 : 1) }
+            .frame(maxWidth: .infinity).frame(height: 48, alignment: .top)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(describirDia(dia))

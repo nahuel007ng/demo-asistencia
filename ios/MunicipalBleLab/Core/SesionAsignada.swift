@@ -117,6 +117,11 @@ struct EstadoInstalacion: Codable {
     var sesion: CredencialesInstalacion? = nil
 }
 
+struct PerfilSesion {
+    let nombre: String?
+    let foto: Data?
+}
+
 struct ConfiguracionAsistencia {
     let origen: URL
     let usarNgrok: Bool
@@ -245,7 +250,7 @@ actor SesionAsignada {
         return acceso
     }
 
-    func nombreDelAgente() async throws -> String? {
+    func perfilDelAgente() async throws -> PerfilSesion? {
         guard let sesion = try leer().sesion, let acceso = await token(forzar: false) else { return nil }
         var cabecerasPerfil = cabeceras
         cabecerasPerfil["Authorization"] = "Bearer " + acceso
@@ -255,7 +260,13 @@ actor SesionAsignada {
             throw ErrorAsistencia("respuesta_invalida")
         }
         let nombre = (datos["nombre"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return nombre?.isEmpty == false ? nombre : nil
+        var foto: Data?
+        if let texto = datos["foto_jpeg"] as? String, texto.utf8.count <= 13_656,
+           let imagen = Data(base64Encoded: texto), (4...10_240).contains(imagen.count),
+           imagen.starts(with: [0xff, 0xd8, 0xff]) {
+            foto = imagen
+        }
+        return PerfilSesion(nombre: nombre?.isEmpty == false ? nombre : nil, foto: foto)
     }
 
     func asistenciaDelAgente(_ identidad: IdentidadInstalacion, mes: MesPerfil) async throws -> [AsistenciaDiaria] {

@@ -8,25 +8,31 @@ struct LabScreen: View {
     @State private var labTab = 0
     @State private var shareURLs: [URL] = []
     @State private var showShare = false
-    @State private var mostrarPerfilDemo = false
+    @State private var mostrarLaboratorio = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            Group {
-                if tab == 0 {
-                    CheckInScreen(lab: lab)
-                } else {
-                    labBody
-                        .frame(maxWidth: 760)
+        TabView(selection: $tab) {
+            VStack(spacing: 0) {
+                HStack {
+                    Spacer()
+                    botonHerramienta("Laboratorio", icono: "testtube.2") {
+                        lab.cancelarMarcacion()
+                        mostrarLaboratorio = true
+                    }
                 }
+                .padding(.horizontal, 8)
+                CheckInScreen(lab: lab)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .transicionDePantalla(tab)
-            MunicipalSectionBar(selected: tab) {
-                if tab == 0 && $0 != tab { lab.cancelarMarcacion() }
-                tab = $0
-            }
+            .tabItem { Label("Marcar", systemImage: "qrcode.viewfinder") }
+            .tag(0)
+            PantallaPerfil(nombre: "Juan Perez", legajo: nil, demostracion: true,
+                           cargarMes: { asistenciaDeDemostracion($0) },
+                           cargarLicencias: { licenciasDeDemostracion($0) })
+                .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
+                .tag(1)
         }
+        .onChange(of: tab) { if $0 != 0 { lab.cancelarMarcacion() } }
         .background { MunicipalBackdrop().ignoresSafeArea() }
         .foregroundStyle(MunicipalColors.ink)
         .tint(MunicipalColors.sky)
@@ -39,19 +45,37 @@ struct LabScreen: View {
         .onChange(of: lab.state.receiverDesired, perform: { desired in
             UIApplication.shared.isIdleTimerDisabled = desired
         })
-        .sheet(isPresented: $showShare) {
-            ShareSheet(urls: shareURLs)
+        .fullScreenCover(isPresented: $mostrarLaboratorio) {
+            VStack(spacing: 0) {
+                HStack {
+                    botonHerramienta("Volver a Marcar", icono: "arrow.left") { mostrarLaboratorio = false }
+                    Spacer()
+                }
+                .padding(.horizontal, 8)
+                labBody.frame(maxWidth: 760)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { MunicipalBackdrop().ignoresSafeArea() }
+            .foregroundStyle(MunicipalColors.ink)
+            .tint(MunicipalColors.sky)
+            .sheet(isPresented: $showShare) { ShareSheet(urls: shareURLs) }
         }
-        .fullScreenCover(isPresented: $mostrarPerfilDemo) {
-            PantallaPerfil(nombre: "Agente de demostración", legajo: nil, demostracion: true,
-                           cerrar: { mostrarPerfilDemo = false }, cargarMes: { asistenciaDeDemostracion($0) },
-                           cargarLicencias: { licenciasDeDemostracion($0) })
+    }
+
+    private func botonHerramienta(_ nombre: String, icono: String, accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Image(systemName: icono).font(.system(size: 17, weight: .medium))
+                .frame(width: 36, height: 36)
+                .background(MunicipalColors.surface, in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(nombre)
     }
 
     private var labBody: some View {
         VStack(spacing: 0) {
-            Button("Ver perfil de demostración") { mostrarPerfilDemo = true }.frame(minHeight: 44)
             Picker("Laboratorio", selection: $labTab) {
                 Text("Medición").tag(0)
                 Text("Registro").tag(1)

@@ -29,18 +29,21 @@ final class SesionAsignadaTests: XCTestCase {
         let entorno = EntornoSesion()
         let sesion = entorno.crearSesion()
         _ = try await sesion.enrolar(legajo: "0001", codigo: "codigo-prueba")
-        entorno.perfil = ["legajo": "0001", "device_id": entorno.dispositivo, "nombre": "  Nahuel "]
-        let nombre = try await sesion.nombreDelAgente()
-        XCTAssertEqual(nombre, "Nahuel")
+        entorno.perfil = ["legajo": "0001", "device_id": entorno.dispositivo, "nombre": "  Juan Perez ", "foto_jpeg": "/9j/2Q=="]
+        let agente = try await sesion.perfilDelAgente()
+        XCTAssertEqual(agente?.nombre, "Juan Perez")
+        XCTAssertEqual(agente?.foto, Data([0xff, 0xd8, 0xff, 0xd9]))
         entorno.perfil["nombre"] = "  "
-        let vacio = try await sesion.nombreDelAgente()
-        XCTAssertNil(vacio)
+        entorno.perfil["foto_jpeg"] = "AAECAw=="
+        let vacio = try await sesion.perfilDelAgente()
+        XCTAssertNil(vacio?.nombre)
+        XCTAssertNil(vacio?.foto)
         entorno.perfil["nombre"] = 42
-        let invalido = try await sesion.nombreDelAgente()
-        XCTAssertNil(invalido)
+        let invalido = try await sesion.perfilDelAgente()
+        XCTAssertNil(invalido?.nombre)
         entorno.perfil["legajo"] = "9999"
         do {
-            _ = try await sesion.nombreDelAgente()
+            _ = try await sesion.perfilDelAgente()
             XCTFail("El perfil pertenece a otro legajo")
         } catch let error as ErrorAsistencia {
             XCTAssertEqual(error.codigo, "respuesta_invalida")
