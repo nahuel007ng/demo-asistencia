@@ -22,6 +22,19 @@ class SesionAsignadaTest {
     }
     private var respuestaRenovacion: () -> RespuestaAsistencia = { RespuestaAsistencia(200, tokens()) }
     private var perfil: Map<String, Any> = emptyMap()
+    private var consultasDeAsistencia = 0
+
+    @Test fun consultaElMesDelAgenteYReintentaUnaVezConLaSesionRenovada() {
+        val sesion = sesion()
+        val identidad = sesion.enrolar("0001", "codigo-prueba")
+        assertEquals(emptyList<AsistenciaDiaria>(), sesion.asistenciaDelAgente(identidad, MesPerfil(2026, 12)))
+        assertEquals(emptyList<SolicitudLicencia>(), sesion.licenciasDelAgente(identidad))
+        val consultas = peticiones.filter { it.ruta == "/v1/me/asistencia" }
+        assertEquals(listOf("Bearer acceso-1", "Bearer acceso-2"), consultas.map { it.cabeceras["Authorization"] })
+        assertTrue(consultas.all { it.consulta == mapOf("mes" to "2026-12") && it.cuerpo == null })
+        assertTrue(runCatching { sesion.licenciasDelAgente(identidad.copy(legajo = "otro")) }.isFailure)
+        assertEquals(1, peticiones.count { it.ruta == "/v1/me/licencias" })
+    }
 
     @Test fun elNombreSeLeeSoloDelPerfilDeLaInstalacion() {
         val sesion = sesion()
@@ -149,6 +162,10 @@ class SesionAsignadaTest {
                 "/v1/enrolamientos" -> respuestaAlta()
                 "/v1/time" -> RespuestaAsistencia(200, mapOf("server_time_ms" to hora))
                 "/v1/me" -> RespuestaAsistencia(200, perfil)
+                "/v1/me/asistencia" -> if (consultasDeAsistencia++ == 0) {
+                    RespuestaAsistencia(401, mapOf("code" to "sesion_invalida"))
+                } else RespuestaAsistencia(200, mapOf("dias" to emptyList<Any>()))
+                "/v1/me/licencias" -> RespuestaAsistencia(200, mapOf("licencias" to emptyList<Any>()))
                 "/v1/auth/token" -> respuestaRenovacion()
                 else -> error("Ruta inesperada")
             }

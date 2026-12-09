@@ -292,9 +292,14 @@ private final class ClienteHttpsAsistencia {
 
     func solicitar(_ solicitud: SolicitudAsistencia) async throws -> RespuestaAsistencia {
         guard solicitud.ruta.range(of: #"\A/v1/[A-Za-z0-9/_-]+\z"#, options: .regularExpression) != nil,
-              let url = URL(string: solicitud.ruta, relativeTo: configuracion.origen)?.absoluteURL else {
+              var componentes = URLComponents(url: configuracion.origen, resolvingAgainstBaseURL: false) else {
             throw ProductionError.invalidConfiguration
         }
+        componentes.path = solicitud.ruta
+        if !solicitud.consulta.isEmpty {
+            componentes.queryItems = solicitud.consulta.map { URLQueryItem(name: $0.key, value: $0.value) }
+        }
+        guard let url = componentes.url else { throw ProductionError.invalidConfiguration }
         var pedido = URLRequest(url: url)
         for (campo, valor) in configuracion.cabeceras(para: solicitud) { pedido.setValue(valor, forHTTPHeaderField: campo) }
         if let cuerpo = solicitud.cuerpo {

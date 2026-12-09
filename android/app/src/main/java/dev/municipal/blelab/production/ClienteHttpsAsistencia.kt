@@ -5,6 +5,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.URL
+import java.net.URLEncoder
 import javax.net.ssl.HttpsURLConnection
 
 internal class ClienteHttpsAsistencia(private val origen: URL, private val usarNgrok: Boolean = false) {
@@ -15,7 +16,11 @@ internal class ClienteHttpsAsistencia(private val origen: URL, private val usarN
 
     fun solicitar(solicitud: SolicitudAsistencia): RespuestaAsistencia {
         require(solicitud.ruta.startsWith("/v1/") && solicitud.ruta.substring(4).matches(Regex("[A-Za-z0-9/_-]+")))
-        val conexion = URL(origen, solicitud.ruta).openConnection() as HttpsURLConnection
+        val consulta = solicitud.consulta.entries.joinToString("&") { (campo, valor) ->
+            "${URLEncoder.encode(campo, "UTF-8")}=${URLEncoder.encode(valor, "UTF-8")}"
+        }
+        val ruta = if (consulta.isEmpty()) solicitud.ruta else "${solicitud.ruta}?$consulta"
+        val conexion = URL(origen, ruta).openConnection() as HttpsURLConnection
         try {
             conexion.instanceFollowRedirects = false
             conexion.connectTimeout = 8_000

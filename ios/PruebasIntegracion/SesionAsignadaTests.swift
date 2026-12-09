@@ -3,6 +3,28 @@ import XCTest
 @testable import MunicipalBleLab
 
 final class SesionAsignadaTests: XCTestCase {
+    func testConsultaElMesDelAgenteYReintentaUnaVezConLaSesionRenovada() async throws {
+        let entorno = EntornoSesion()
+        let sesion = entorno.crearSesion()
+        let identidad = try await sesion.enrolar(legajo: "0001", codigo: "codigo-prueba")
+        let dias = try await sesion.asistenciaDelAgente(identidad, mes: MesPerfil(anio: 2026, numero: 12))
+        let licencias = try await sesion.licenciasDelAgente(identidad)
+        XCTAssertTrue(dias.isEmpty)
+        XCTAssertTrue(licencias.isEmpty)
+        let consultas = entorno.peticiones.filter { $0.ruta == "/v1/me/asistencia" }
+        XCTAssertEqual(consultas.map { $0.cabeceras["Authorization"] }, ["Bearer acceso-1", "Bearer acceso-2"])
+        XCTAssertTrue(consultas.allSatisfy { $0.consulta == ["mes": "2026-12"] && $0.cuerpo == nil })
+        let otraIdentidad = IdentidadInstalacion(legajo: "otro", identificadorDispositivo: identidad.identificadorDispositivo,
+                                                 identificadorClaveLocal: identidad.identificadorClaveLocal)
+        do {
+            _ = try await sesion.licenciasDelAgente(otraIdentidad)
+            XCTFail("La instalación pertenece a otro agente")
+        } catch let error as ErrorAsistencia {
+            XCTAssertEqual(error.codigo, "sesion_invalida")
+        }
+        XCTAssertEqual(entorno.peticiones.filter { $0.ruta == "/v1/me/licencias" }.count, 1)
+    }
+
     func testLeeElNombreSoloDelPerfilDeLaInstalacion() async throws {
         let entorno = EntornoSesion()
         let sesion = entorno.crearSesion()
@@ -143,6 +165,7 @@ private final class EntornoSesion {
     var codigoInvalido = false
     var legajoInvalido = false
     var perfil: [String: Any] = [:]
+    var consultasDeAsistencia = 0
 
     func crearSesion() -> SesionAsignada {
         SesionAsignada(solicitar: solicitar, leer: { self.persistido }, guardar: { self.persistido = $0 },
@@ -158,6 +181,11 @@ private final class EntornoSesion {
                                                          "baliza": ["uuid": "A60C6017-68BD-491A-AD3D-0B0294B6A2CC"]])
         case "/v1/time": return RespuestaAsistencia(200, ["server_time_ms": hora])
         case "/v1/me": return RespuestaAsistencia(200, perfil)
+        case "/v1/me/asistencia":
+            consultasDeAsistencia += 1
+            if consultasDeAsistencia == 1 { return RespuestaAsistencia(401, ["code": "sesion_invalida"]) }
+            return RespuestaAsistencia(200, ["dias": []])
+        case "/v1/me/licencias": return RespuestaAsistencia(200, ["licencias": []])
         case "/v1/enrolamientos/desafios":
             return RespuestaAsistencia(201, ["desafio_id": UUID().uuidString,
                                              "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"])

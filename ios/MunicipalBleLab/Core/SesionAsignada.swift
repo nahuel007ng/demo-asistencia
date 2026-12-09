@@ -4,6 +4,7 @@ struct SolicitudAsistencia {
     let ruta: String
     var cabeceras: [String: String] = [:]
     var cuerpo: [String: Any]? = nil
+    var consulta: [String: String] = [:]
 }
 
 struct RespuestaAsistencia {
@@ -255,6 +256,36 @@ actor SesionAsignada {
         }
         let nombre = (datos["nombre"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         return nombre?.isEmpty == false ? nombre : nil
+    }
+
+    func asistenciaDelAgente(_ identidad: IdentidadInstalacion, mes: MesPerfil) async throws -> [AsistenciaDiaria] {
+        try await leerAsistenciaPerfil(consultarPerfil(identidad, ruta: "/v1/me/asistencia", consulta: ["mes": mes.clave]), mes: mes)
+    }
+
+    func licenciasDelAgente(_ identidad: IdentidadInstalacion) async throws -> [SolicitudLicencia] {
+        try await leerLicenciasPerfil(consultarPerfil(identidad, ruta: "/v1/me/licencias"))
+    }
+
+    private func consultarPerfil(_ identidad: IdentidadInstalacion, ruta: String, consulta: [String: String] = [:]) async throws -> [String: Any] {
+        func consultar(_ acceso: String) async throws -> RespuestaAsistencia {
+            var cabecerasPerfil = cabeceras
+            cabecerasPerfil["Authorization"] = "Bearer " + acceso
+            return try await solicitar(.init(ruta: ruta, cabeceras: cabecerasPerfil, consulta: consulta))
+        }
+        let acceso = try await accesoDePerfil(identidad)
+        var respuesta = try await consultar(acceso)
+        if respuesta.estado == 401, respuesta.datos["code"] as? String == "sesion_invalida" {
+            respuesta = try await consultar(accesoDePerfil(identidad, rechazado: acceso))
+        }
+        guard try leer().sesion?.identidad == identidad else { throw ErrorAsistencia("sesion_invalida") }
+        return try respuesta.exigir(200)
+    }
+
+    private func accesoDePerfil(_ identidad: IdentidadInstalacion, rechazado: String? = nil) async throws -> String {
+        guard let sesion = try leer().sesion, sesion.identidad == identidad,
+              let acceso = await token(forzar: rechazado == sesion.tokenAcceso),
+              try leer().sesion?.identidad == identidad else { throw ErrorAsistencia("sesion_invalida") }
+        return acceso
     }
 
     private func renovar(_ anterior: EstadoInstalacion, sesion: CredencialesInstalacion) async -> String? {

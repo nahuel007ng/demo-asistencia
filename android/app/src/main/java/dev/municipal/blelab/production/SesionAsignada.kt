@@ -9,6 +9,7 @@ internal data class SolicitudAsistencia(
     val ruta: String,
     val cabeceras: Map<String, String> = emptyMap(),
     val cuerpo: Map<String, Any>? = null,
+    val consulta: Map<String, String> = emptyMap(),
 )
 
 internal class RespuestaAsistencia(
@@ -167,6 +168,32 @@ internal class SesionAsignada(
             throw ErrorAsistencia("respuesta_invalida")
         }
         return (datos["nombre"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    fun asistenciaDelAgente(identidad: IdentidadInstalacion, mes: MesPerfil): List<AsistenciaDiaria> =
+        leerAsistenciaPerfil(consultarPerfil(identidad, "/v1/me/asistencia", mapOf("mes" to mes.clave)), mes)
+
+    fun licenciasDelAgente(identidad: IdentidadInstalacion): List<SolicitudLicencia> =
+        leerLicenciasPerfil(consultarPerfil(identidad, "/v1/me/licencias"))
+
+    private fun consultarPerfil(identidad: IdentidadInstalacion, ruta: String,
+        consulta: Map<String, String> = emptyMap(),
+    ): Map<String, Any?> {
+        fun consultar(acceso: String) = solicitar(SolicitudAsistencia(ruta,
+            cabeceras + ("Authorization" to "Bearer $acceso"), consulta = consulta))
+
+        val acceso = accesoDePerfil(identidad)
+        val primera = consultar(acceso)
+        val respuesta = if (primera.estado == 401 && primera.datos["code"] == "sesion_invalida") {
+            consultar(accesoDePerfil(identidad, acceso))
+        } else primera
+        if (estado().sesion?.identidad != identidad) throw ErrorAsistencia("sesion_invalida")
+        return respuesta.exigir(200)
+    }
+
+    @Synchronized private fun accesoDePerfil(identidad: IdentidadInstalacion, rechazado: String? = null): String {
+        val credenciales = leer().sesion?.takeIf { it.identidad == identidad } ?: throw ErrorAsistencia("sesion_invalida")
+        return token(forzar = rechazado == credenciales.tokenAcceso) ?: throw ErrorAsistencia("sesion_invalida")
     }
 
     private fun errorDeAlta(respuesta: RespuestaAsistencia): ErrorAsistencia? {
