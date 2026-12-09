@@ -18,6 +18,7 @@ data class PendingCheckIn(
     val serverId: String? = null,
     val nextAttempt: Long = 0,
     val failures: Int = 0,
+    val fechaCaptura: Long? = null,
 )
 
 internal interface CheckInJournal {

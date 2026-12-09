@@ -42,19 +42,8 @@ public struct ProductionAttendanceScreen: View {
                     }
                     .municipalGlass()
                     .transicionDePantalla(model.listening)
-                    let recientes = model.records.filter { $0.id != model.identificadorIntento }.prefix(12)
-                    if !recientes.isEmpty {
-                        Text("Marcaciones recientes").font(MunicipalType.bold(22, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
-                        ForEach(recientes) { registro in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(registro.action.capitalized).font(MunicipalType.medium(16))
-                                Text(registro.state.message).font(MunicipalType.roman(14, relativeTo: .subheadline))
-                                    .foregroundStyle(MunicipalColors.muted)
-                            }
-                            .padding(.horizontal, 16).padding(.vertical, 12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .municipalGlass(cornerRadius: 18)
-                        }
+                    TimelineView(.periodic(from: Date(), by: 15)) { _ in
+                        historial(ahora: Date())
                     }
                 }
                 .padding(20)
@@ -74,6 +63,30 @@ public struct ProductionAttendanceScreen: View {
         }
         .onChange(of: scene) { phase in if phase != .active { model.cancelAttempt() } }
         .onDisappear { model.cancelAttempt() }
+    }
+
+    private func historial(ahora: Date) -> some View {
+        let recientes = marcacionesRecientes(model.records, ahora: ahora)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Marcaciones recientes").font(MunicipalType.bold(22, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+            if recientes.isEmpty {
+                Text("Todavía no hay marcaciones en los últimos 7 días.").foregroundStyle(MunicipalColors.muted)
+            }
+            ForEach(recientes) { registro in
+                if registro.id != recientes.first?.id { Divider() }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(registro.action.capitalized).font(MunicipalType.medium(16))
+                    if let fecha = registro.fechaCaptura {
+                        Text(fechaVisible(fecha)).font(MunicipalType.roman(14, relativeTo: .subheadline))
+                    }
+                    Text(registro.state.message).font(MunicipalType.roman(14, relativeTo: .subheadline))
+                        .foregroundStyle(MunicipalColors.muted)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .municipalGlass()
     }
 
     @ViewBuilder

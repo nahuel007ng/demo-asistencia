@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import android.util.Base64
 import dev.municipal.blelab.core.CapturedEvidence
 import dev.municipal.blelab.core.ProductionEvidence
 import kotlinx.coroutines.Dispatchers
@@ -65,17 +66,16 @@ class ProductionCheckIns(context: Context, url: URL, private val audience: Strin
                 require(action == "entrada" || action == "salida")
                 val id = UUID.randomUUID().toString()
                 val header = JSONObject().put("alg", "ES256").put("typ", "asistencia.fichada.v1").put("kid", keyId)
-                val date = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
-                    .apply { timeZone = TimeZone.getTimeZone("UTC") }
                 val payload = JSONObject().put("aud", audience).put("event_id", id).put("action", action)
-                    .put("captured_at", date.format(Date(capturedAt)))
+                    .put("captured_at", formatoFechaFirmada().format(Date(capturedAt)))
                     .put("evidence", JSONObject().put("qr", evidence.qr).put("ble_code", evidence.ble)
                         .put("qr_elapsed_ms", evidence.qrMillis).put("ble_elapsed_ms", evidence.bleMillis))
                 val input = listOf(header, payload).joinToString(".") {
                     ProductionEvidence.encode(it.toString().encodeToByteArray())
                 }
                 val signature = rawSignature(clave.firmar(input.encodeToByteArray()))
-                PendingCheckIn(id, action, "$input.${ProductionEvidence.encode(signature)}").also(journal::save)
+                PendingCheckIn(id, action, "$input.${ProductionEvidence.encode(signature)}", fechaCaptura = capturedAt)
+                    .also(journal::save)
             }
         }
 
@@ -134,6 +134,23 @@ internal class ClaveInstalacionAndroid(val alias: String) {
 
 internal fun almacenClavesAndroid(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
+private fun formatoFechaFirmada() = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+    timeZone = TimeZone.getTimeZone("UTC")
+    isLenient = false
+}
+
+internal fun fechaEnJws(jws: String?, id: String): Long? {
+    val partes = jws?.split('.') ?: return null
+    if (partes.size != 3) return null
+    return runCatching {
+        val carga = JSONObject(Base64.decode(partes[1], Base64.URL_SAFE).decodeToString())
+        if (carga.getString("event_id") != id) return null
+        val texto = carga.getString("captured_at")
+        val formato = formatoFechaFirmada()
+        formato.parse(texto)?.takeIf { formato.format(it) == texto }?.time
+    }.getOrNull()
+}
+
 private class EncryptedJournal(private val path: File, private val alias: String) : CheckInJournal {
     @Synchronized
     override fun records(): List<PendingCheckIn> {
@@ -146,9 +163,13 @@ private class EncryptedJournal(private val path: File, private val alias: String
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data.copyOfRange(0, 12)))
             cipher.updateAAD(name.encodeToByteArray())
             val record = JSONObject(cipher.doFinal(data, 12, data.size - 12).decodeToString())
-            PendingCheckIn(record.getString("id"), record.getString("action"), record.optString("jws").ifEmpty { null },
+            val id = record.getString("id")
+            val jws = record.optString("jws").ifEmpty { null }
+            val fecha = record.optLong("fechaCaptura", Long.MIN_VALUE).takeUnless { it == Long.MIN_VALUE }
+                ?: fechaEnJws(jws, id)
+            PendingCheckIn(id, record.getString("action"), jws,
                 CheckInState.valueOf(record.getString("state")), record.optString("serverId").ifEmpty { null },
-                record.getLong("nextAttempt"), record.getInt("failures"))
+                record.getLong("nextAttempt"), record.getInt("failures"), fecha)
         }.sortedBy { files.firstOrNull { file -> file.name.startsWith(it.id) }?.lastModified() }
     }
 
@@ -159,6 +180,7 @@ private class EncryptedJournal(private val path: File, private val alias: String
         val content = JSONObject().put("id", event.id).put("action", event.action).put("jws", event.jws)
             .put("state", event.state.name).put("serverId", event.serverId)
             .put("nextAttempt", event.nextAttempt).put("failures", event.failures)
+            .put("fechaCaptura", event.fechaCaptura)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         cipher.updateAAD("${event.id}.evt".encodeToByteArray())

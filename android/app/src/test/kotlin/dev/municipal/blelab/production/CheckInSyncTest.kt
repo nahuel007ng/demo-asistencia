@@ -18,7 +18,7 @@ class CheckInSyncTest {
             if (sent.size == 1) throw java.io.IOException("lost response")
             RemoteReceipt("aceptada", "server-id")
         }
-        val event = PendingCheckIn("our-id", "entrada", "signed-event")
+        val event = PendingCheckIn("our-id", "entrada", "signed-event", fechaCaptura = 500L)
         journal.save(event)
         CheckInSync(journal, service).sync("token") { 1_000 }
         assertEquals("signed-event", records.getValue(event.id).jws)
@@ -26,6 +26,7 @@ class CheckInSyncTest {
         assertEquals(listOf("signed-event", "signed-event"), sent)
         assertEquals(CheckInState.ACCEPTED, records.getValue(event.id).state)
         assertNull(records.getValue(event.id).jws)
+        assertEquals(500L, records.getValue(event.id).fechaCaptura)
     }
 
     @Test

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -110,6 +111,7 @@ fun ProductionAttendanceScreen(
     var failed by rememberSaveable(service) { mutableStateOf(0) }
     var saving by remember(service) { mutableStateOf(false) }
     var records by remember(service) { mutableStateOf<List<PendingCheckIn>>(emptyList()) }
+    var ahora by remember(service) { mutableStateOf(System.currentTimeMillis()) }
     var identificadorIntento by rememberSaveable(service) { mutableStateOf<String?>(null) }
     var falloDelIntento by rememberSaveable(service) { mutableStateOf<String?>(null) }
     val permissions = remember { LabPermissions.forCheckIn(Build.VERSION.SDK_INT) }
@@ -123,6 +125,7 @@ fun ProductionAttendanceScreen(
         if (missing(context, permissions).isEmpty()) begin() else falloDelIntento = "Habilitá los permisos de la app desde los ajustes."
     }
     fun aplicarRegistros(recibos: List<PendingCheckIn>) {
+        ahora = System.currentTimeMillis()
         val previo = records.firstOrNull { it.id == identificadorIntento }
         records = if (previo != null && recibos.none { it.id == previo.id }) listOf(previo) + recibos else recibos
     }
@@ -147,6 +150,7 @@ fun ProductionAttendanceScreen(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val stored = service.enqueue(kind, pair, capturedAt)
+                ahora = System.currentTimeMillis()
                 records = listOf(stored) + records.filterNot { it.id == stored.id }
                 identificadorIntento = stored.id
                 message = ""
@@ -169,6 +173,7 @@ fun ProductionAttendanceScreen(
     LaunchedEffect(service, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
+                ahora = System.currentTimeMillis()
                 try {
                     aplicarRegistros(service.synchronize())
                 } catch (cancelled: CancellationException) {
@@ -242,15 +247,25 @@ fun ProductionAttendanceScreen(
                 }
             }
         }
-        val recientes = records.filterNot { it.id == identificadorIntento }.take(12)
-        if (recientes.isNotEmpty()) {
+        TarjetaMarcacionesRecientes(records, ahora)
+    }
+}
+
+@Composable
+internal fun TarjetaMarcacionesRecientes(registros: List<PendingCheckIn>, ahora: Long) {
+    val recientes = remember(registros, ahora) { marcacionesRecientes(registros, ahora) }
+    MunicipalGlass(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Marcaciones recientes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            recientes.forEach { registro ->
-                MunicipalGlass(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(registro.action.replaceFirstChar(Char::uppercaseChar), style = MaterialTheme.typography.titleMedium)
-                        Text(registro.state.message, color = MunicipalColors.muted, style = MaterialTheme.typography.bodyMedium)
-                    }
+            if (recientes.isEmpty()) {
+                Text("Todavía no hay marcaciones en los últimos 7 días.", color = MunicipalColors.muted)
+            }
+            recientes.forEachIndexed { indice, registro ->
+                if (indice > 0) HorizontalDivider(color = MunicipalColors.muted.copy(alpha = 0.28f))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(registro.action.replaceFirstChar(Char::uppercaseChar), style = MaterialTheme.typography.titleMedium)
+                    Text(fechaVisible(requireNotNull(registro.fechaCaptura)), style = MaterialTheme.typography.bodyMedium)
+                    Text(registro.state.message, color = MunicipalColors.muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

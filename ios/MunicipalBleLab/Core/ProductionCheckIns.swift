@@ -2,30 +2,6 @@ import CryptoKit
 import Foundation
 import Security
 
-enum CheckInState: String, Codable {
-    case pending, accepted, observed, review, rejected
-
-    var message: String {
-        switch self {
-        case .pending: return "Pendiente de sincronización"
-        case .accepted: return "Marcación registrada"
-        case .observed: return "Marcación registrada con observación"
-        case .review: return "Marcación en revisión"
-        case .rejected: return "Marcación rechazada"
-        }
-    }
-}
-
-struct PendingCheckIn: Codable, Identifiable {
-    let id: String
-    let action: String
-    var jws: String?
-    var state: CheckInState = .pending
-    var serverID: String?
-    var nextAttempt: Date = .distantPast
-    var failures = 0
-}
-
 public struct ProductionAgent: Sendable {
     let accountID: String
     let keyID: String
@@ -71,18 +47,16 @@ public actor ProductionCheckIns {
         guard action == "entrada" || action == "salida" else { throw ProductionError.invalidConfiguration }
         let id = UUID().uuidString.lowercased()
         let header = ["alg": "ES256", "typ": "asistencia.fichada.v1", "kid": agent.keyID]
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
         let payload: [String: Any] = [
-            "aud": audience, "event_id": id, "action": action, "captured_at": formatter.string(from: capturedAt),
+            "aud": audience, "event_id": id, "action": action, "captured_at": formatoFechaFirmada().string(from: capturedAt),
             "evidence": ["qr": evidence.qr, "ble_code": evidence.ble, "qr_elapsed_ms": evidence.qrMillis,
                          "ble_elapsed_ms": evidence.bleMillis]
         ]
         let encoded = try [header, payload].map { try ProductionEvidence.encode(JSONSerialization.data(withJSONObject: $0)) }
         let input = encoded.joined(separator: ".")
         let signature = try InstallationKey.abrir(aliasClave, crear: false).firmarJWS(Data(input.utf8))
-        let event = PendingCheckIn(id: id, action: action, jws: input + "." + ProductionEvidence.encode(signature))
+        let event = PendingCheckIn(id: id, action: action, jws: input + "." + ProductionEvidence.encode(signature),
+                                   fechaCaptura: capturedAt)
         try journal().save(event)
         return event
     }
@@ -236,7 +210,8 @@ struct ProductionJournal {
             let encoded = try Data(contentsOf: url)
             let opened = try AES.GCM.open(AES.GCM.SealedBox(combined: encoded), using: key,
                                           authenticating: Data(url.lastPathComponent.utf8))
-            let event = try JSONDecoder().decode(PendingCheckIn.self, from: opened)
+            var event = try JSONDecoder().decode(PendingCheckIn.self, from: opened)
+            event.fechaCaptura = event.fechaCaptura ?? event.fechaEnJWS
             return (event, try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate ?? .distantPast)
         }.sorted { $0.1 > $1.1 }.map { $0.0 }
     }

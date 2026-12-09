@@ -23,6 +23,7 @@
 		F10000000000000000000011 /* Simulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000011 /* Simulation.swift */; };
 		F10000000000000000000031 /* ProductionEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000031 /* ProductionEvidence.swift */; };
 		F10000000000000000000032 /* ProductionCheckIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000032 /* ProductionCheckIns.swift */; };
+		F10000000000000000000061 /* HistorialMarcaciones.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000061 /* HistorialMarcaciones.swift */; };
 		F10000000000000000000012 /* QrScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000012 /* QrScanner.swift */; };
 		F10000000000000000000013 /* CheckInScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000013 /* CheckInScreen.swift */; };
 		F10000000000000000000033 /* ProductionAttendanceScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000033 /* ProductionAttendanceScreen.swift */; };
@@ -71,6 +72,7 @@
 		FF0000000000000000000011 /* Simulation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Simulation.swift; sourceTree = "<group>"; };
 		FF0000000000000000000031 /* ProductionEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionEvidence.swift; sourceTree = "<group>"; };
 		FF0000000000000000000032 /* ProductionCheckIns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionCheckIns.swift; sourceTree = "<group>"; };
+		FF0000000000000000000061 /* HistorialMarcaciones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorialMarcaciones.swift; sourceTree = "<group>"; };
 		FF0000000000000000000012 /* QrScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrScanner.swift; sourceTree = "<group>"; };
 		FF0000000000000000000013 /* CheckInScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInScreen.swift; sourceTree = "<group>"; };
 		FF0000000000000000000033 /* ProductionAttendanceScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionAttendanceScreen.swift; sourceTree = "<group>"; };
@@ -155,6 +157,7 @@
 				FF0000000000000000000011 /* Simulation.swift */,
 				FF0000000000000000000031 /* ProductionEvidence.swift */,
 				FF0000000000000000000032 /* ProductionCheckIns.swift */,
+				FF0000000000000000000061 /* HistorialMarcaciones.swift */,
 				FF0000000000000000000035,
 			);
 			path = Core;
@@ -343,6 +346,7 @@
 				F10000000000000000000011 /* Simulation.swift in Sources */,
 				F10000000000000000000031 /* ProductionEvidence.swift in Sources */,
 				F10000000000000000000032 /* ProductionCheckIns.swift in Sources */,
+				F10000000000000000000061 /* HistorialMarcaciones.swift in Sources */,
 				F10000000000000000000035,
 				F10000000000000000000012 /* QrScanner.swift in Sources */,
 				F10000000000000000000013 /* CheckInScreen.swift in Sources */,
