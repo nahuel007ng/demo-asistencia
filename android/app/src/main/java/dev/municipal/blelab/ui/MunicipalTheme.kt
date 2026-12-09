@@ -212,22 +212,13 @@ fun MunicipalPage(
         Column(
             Modifier.padding(horizontal = gutter).widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(),
         ) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val viewport = maxHeight
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .heightIn(min = viewport)
-                        .padding(vertical = if (pinAction) 8.dp else 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(
-                        if (pinAction) 12.dp else 16.dp,
-                        Alignment.CenterVertically,
-                    ),
-                ) {
-                    content()
-                    if (!pinAction) action()
-                }
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(vertical = if (pinAction) 8.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (pinAction) 12.dp else 16.dp),
+            ) {
+                content()
+                if (!pinAction) action()
             }
             if (pinAction) {
                 Box(Modifier.padding(vertical = 8.dp)) { action() }

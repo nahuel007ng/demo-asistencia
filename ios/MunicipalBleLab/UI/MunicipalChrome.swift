@@ -144,17 +144,15 @@ struct MunicipalPage<Content: View, Action: View>: View {
             let gutter: CGFloat = proxy.size.width < 360 ? 12 : 20
             let pinAction = proxy.size.height < 520 || dynamicTypeSize >= .xxLarge
             VStack(spacing: 0) {
-                GeometryReader { viewport in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: pinAction ? 12 : 16) {
-                            content()
-                            if !pinAction { action() }
-                        }
-                        .frame(maxWidth: 560, alignment: .leading)
-                        .padding(.horizontal, gutter)
-                        .padding(.vertical, pinAction ? 8 : 16)
-                        .frame(maxWidth: .infinity, minHeight: viewport.size.height)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: pinAction ? 12 : 16) {
+                        content()
+                        if !pinAction { action() }
                     }
+                    .frame(maxWidth: 560, alignment: .leading)
+                    .padding(.horizontal, gutter)
+                    .padding(.vertical, pinAction ? 8 : 16)
+                    .frame(maxWidth: .infinity)
                 }
                 if pinAction {
                     action()
@@ -182,7 +180,7 @@ struct BrandLockup: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            IsologotipoMunicipal().frame(maxWidth: 280)
+            IsologotipoMunicipal().frame(maxWidth: 280).frame(maxWidth: .infinity)
             Text(title)
                 .font(MunicipalType.bold(32, relativeTo: .largeTitle))
                 .foregroundStyle(MunicipalColors.ink)

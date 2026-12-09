@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -21,11 +22,11 @@ import dev.municipal.blelab.session.LabUiState
 
 @Composable
 fun BrandLockup(title: String, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Image(
             painter = painterResource(R.drawable.isologotipo_catamarca),
             contentDescription = "Municipalidad de San Fernando del Valle de Catamarca",
-            modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(),
+            modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 280.dp).fillMaxWidth(),
             contentScale = ContentScale.Fit,
         )
         Text(

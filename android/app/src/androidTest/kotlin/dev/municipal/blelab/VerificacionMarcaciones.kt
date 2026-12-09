@@ -91,11 +91,17 @@ class VerificacionMarcaciones : Instrumentation() {
         if (!BuildConfig.INTEGRACION_ASISTENCIA) {
             esperar("Marcar asistencia")
             val pantalla = targetContext.resources.displayMetrics
+            val marca = limites("Municipalidad de San Fernando del Valle de Catamarca")
             for (herramienta in listOf("Kiosco", "Laboratorio")) {
                 val acceso = limites(herramienta)
                 check(acceso.centerX() > pantalla.widthPixels / 2 && acceso.centerY() < pantalla.heightPixels / 3)
+                check(marca.top - acceso.bottom >= (12 * pantalla.density).toInt()) { "El isologotipo quedó demasiado cerca de $herramienta" }
             }
-            guardarCaptura("marcar-redisenado")
+            check(kotlin.math.abs(marca.centerX() - pantalla.widthPixels / 2) <= (2 * pantalla.density).toInt()) {
+                "El isologotipo no quedó centrado"
+            }
+            check(marca.centerY() < pantalla.heightPixels / 3) { "El isologotipo no quedó en la parte superior" }
+            guardarCaptura("marcar-colores")
             tocar("Kiosco")
             esperar("Kiosco de asistencia")
             tocar("Volver a Marcar")
