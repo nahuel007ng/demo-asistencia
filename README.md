@@ -4,7 +4,7 @@ Laboratorio nativo del sistema de asistencia del municipio de Catamarca. Mide, e
 
 El diseño del sistema está en [`assets/Especificacion_Sistema_Asistencia_Municipal.md`](assets/Especificacion_Sistema_Asistencia_Municipal.md). Las mediciones del 25 de octubre de 2026 están en [`results/INFORME.md`](results/INFORME.md). El estado del proyecto y los pasos siguientes están en [`results/ESTADO.md`](results/ESTADO.md).
 
-El arranque predeterminado abre el laboratorio. La demo medida clasifica el BLE con el índice de la ventana UTC y el modo Kiosco simula la fichada con un secreto mock. Los componentes del contrato productivo se conectan mediante la integración municipal. El estado de ambos flujos está en [`results/ESTADO.md`](results/ESTADO.md).
+La demo medida clasifica el BLE con el índice de la ventana UTC y el modo Kiosco simula la fichada con un secreto mock. Los componentes del contrato productivo se conectan mediante la integración municipal. El estado de ambos flujos está en [`results/ESTADO.md`](results/ESTADO.md).
 
 ## Integrar la fichada productiva
 
@@ -16,9 +16,7 @@ La variante **Asistencia · Pruebas** usa la API del ambiente de pruebas. El [co
 
 Para rotar la clave del kiosco, detené la emisión y tocá **Cargar otra clave**. Ingresá la próxima clave antes del cambio de ventana. La app elige la clave según la ventana de cada huella. Tras iniciar, el kiosco comprueba la hora cada minuto. La última muestra válida sirve durante cinco minutos.
 
-El laboratorio abre en Kiosco, Marcar y Laboratorio en Android. En iOS abre en Marcar y Laboratorio. La pestaña **Laboratorio** conserva la medición y la exportación.
-
-Si querés recorrer el nuevo perfil con datos ficticios, abrí **Laboratorio** y tocá **Ver perfil de demostración**. En **Asistencia · Pruebas**, abrí **Perfil** después del alta para consultar los datos de tu cuenta cuando la API municipal publique las rutas. [Contrato del perfil](protocol/CONTRATO_PERFIL.md)
+El laboratorio abre en **Marcar**. Para ver el perfil de demostración de Juan Perez, tocá **Perfil** en la barra inferior. En la esquina superior de **Marcar**, los íconos redondos abren **Kiosco** y **Laboratorio** en Android y **Laboratorio** en iOS. En **Asistencia · Pruebas**, abrí **Perfil** después del alta para consultar los datos de tu cuenta cuando la API municipal publique las rutas. [Contrato del perfil](protocol/CONTRATO_PERFIL.md)
 
 Los bytes del laboratorio están en [`protocol/SPEC.md`](protocol/SPEC.md). El procedimiento de campo está en [`results/PLAN_DE_PRUEBAS.md`](results/PLAN_DE_PRUEBAS.md).
 
