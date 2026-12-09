@@ -16,7 +16,7 @@ La variante **Asistencia · Pruebas** usa la API del ambiente de pruebas. El [co
 
 Para rotar la clave del kiosco, detené la emisión y tocá **Cargar otra clave**. Ingresá la próxima clave antes del cambio de ventana. La app elige la clave según la ventana de cada huella. Tras iniciar, el kiosco comprueba la hora cada minuto. La última muestra válida sirve durante cinco minutos.
 
-El laboratorio abre en Kiosco, Fichar y Laboratorio en Android. En iOS abre en Fichar y Laboratorio. La pestaña **Laboratorio** conserva la medición y la exportación.
+El laboratorio abre en Kiosco, Marcar y Laboratorio en Android. En iOS abre en Marcar y Laboratorio. La pestaña **Laboratorio** conserva la medición y la exportación.
 
 Los bytes del laboratorio están en [`protocol/SPEC.md`](protocol/SPEC.md). El procedimiento de campo está en [`results/PLAN_DE_PRUEBAS.md`](results/PLAN_DE_PRUEBAS.md).
 
@@ -204,7 +204,7 @@ La radio BLE ya está elegida. La simulación QR + BLE está en la app y no llam
 
 En Android, el protocolo Kiosco muestra el QR y anuncia el BLE propio con Reiniciar. La pantalla dedica el espacio principal al QR y mantiene visibles el estado de la baliza, la cuenta regresiva y el botón del kiosco.
 
-En el receptor de Android y de iOS, Fichar abre la cámara y el BLE a la vez. El panel muestra **Fichada de prueba correcta** si el teléfono acepta el par. Si falta un par válido o un permiso, muestra **No se pudo fichar** y el motivo. Los datos del ensayo se pueden exportar desde Laboratorio.
+En el receptor de Android y de iOS, Marcar abre la cámara y el BLE a la vez. El panel muestra **Marcación de prueba correcta** si el teléfono acepta el par. Si falta un par válido o un permiso, muestra **No se pudo marcar** y el motivo. Los datos del ensayo se pueden exportar desde Laboratorio.
 
 Falta la pasada en el Pad Pro, el Note 14 y el iPhone 11, con los relojes a menos de unos 15 segundos.
 

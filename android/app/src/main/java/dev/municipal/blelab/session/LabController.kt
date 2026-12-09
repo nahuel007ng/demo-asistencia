@@ -760,7 +760,7 @@ class LabController(
         }
         val missing = missingCheckInPermissions()
         if (missing.isNotEmpty()) {
-            reject("receiver", EventTypes.PERMISSION_MISSING, "PERMISSION", missing.joinToString(","), "Faltan permisos para fichar")
+            reject("receiver", EventTypes.PERMISSION_MISSING, "PERMISSION", missing.joinToString(","), "Faltan permisos para marcar")
             indicarFalloDeFichada("Habilitá los permisos de la app desde los ajustes.", requiereAjustes = true)
             return
         }
@@ -768,7 +768,7 @@ class LabController(
         refreshCapabilities(caps)
         if (!caps.bluetoothEnabled) {
             reject("receiver", EventTypes.ERROR, "BLUETOOTH_OFF", "Bluetooth apagado", "Bluetooth está apagado")
-            indicarFalloDeFichada("Encendé Bluetooth para fichar.")
+            indicarFalloDeFichada("Encendé Bluetooth para marcar.")
             return
         }
         val owned = !uiState.value.receiverDesired

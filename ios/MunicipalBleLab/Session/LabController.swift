@@ -272,7 +272,7 @@ final class LabController: ObservableObject {
             return
         case .poweredOff:
             startPending = false
-            informarFalloDeFichadaPreparada("Encendé Bluetooth para fichar.")
+            informarFalloDeFichadaPreparada("Encendé Bluetooth para marcar.")
             reject(
                 type: EventTypes.error,
                 errorCode: "BLUETOOTH_OFF",
@@ -684,7 +684,7 @@ final class LabController: ObservableObject {
 
     private func continueCheckIn(cameraGranted: Bool) {
         guard cameraGranted else {
-            indicarFalloDeFichada("Habilitá la cámara en los ajustes para fichar.")
+            indicarFalloDeFichada("Habilitá la cámara en los ajustes para marcar.")
             reject(
                 type: EventTypes.permissionMissing,
                 errorCode: "PERMISSION",

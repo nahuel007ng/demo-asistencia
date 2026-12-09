@@ -324,7 +324,7 @@ fun CountdownRing(
 
 @Composable
 fun SectionBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val labels = listOf("Kiosco", "Fichar", "Laboratorio")
+    val labels = listOf("Kiosco", "Marcar", "Laboratorio")
     val reduceMotion = LocalReduceMotion.current
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()

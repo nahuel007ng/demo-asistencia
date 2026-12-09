@@ -4,10 +4,10 @@ import java.io.IOException
 
 enum class CheckInState(val message: String) {
     PENDING("Pendiente de sincronización"),
-    ACCEPTED("Fichada registrada"),
-    OBSERVED("Fichada registrada con observación"),
-    REVIEW("Fichada en revisión"),
-    REJECTED("Fichada rechazada"),
+    ACCEPTED("Marcación registrada"),
+    OBSERVED("Marcación registrada con observación"),
+    REVIEW("Marcación en revisión"),
+    REJECTED("Marcación rechazada"),
 }
 
 data class PendingCheckIn(

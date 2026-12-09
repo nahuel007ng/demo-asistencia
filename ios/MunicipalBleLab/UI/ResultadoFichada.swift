@@ -8,14 +8,14 @@ struct ResultadoFichada: Equatable {
     static func laboratorio(fase: String, motivo: String) -> Self? {
         switch fase {
         case "accepted":
-            return Self(titulo: "Fichada de prueba correcta", tono: .confirmacion, detalle: "El QR y la baliza coinciden.")
+            return Self(titulo: "Marcación de prueba correcta", tono: .confirmacion, detalle: "El QR y la baliza coinciden.")
         case "retry":
-            return Self(titulo: "No se pudo fichar", tono: .error, detalle: "No se detectó un par válido de QR y Bluetooth.")
+            return Self(titulo: "No se pudo marcar", tono: .error, detalle: "No se detectó un par válido de QR y Bluetooth.")
         case "assisted":
-            return Self(titulo: "No se pudo fichar", tono: .error,
-                        detalle: "No se detectó un par válido. Pedile al encargado una fichada asistida o volvé a intentar.")
+            return Self(titulo: "No se pudo marcar", tono: .error,
+                        detalle: "No se detectó un par válido. Pedile al encargado una marcación asistida o volvé a intentar.")
         case "bloqueada":
-            return Self(titulo: "No se pudo fichar", tono: .error, detalle: motivo)
+            return Self(titulo: "No se pudo marcar", tono: .error, detalle: motivo)
         default:
             return nil
         }
@@ -38,13 +38,13 @@ struct ResultadoFichada: Equatable {
             }
             return Self(titulo: "\(movimiento) registrada", tono: .confirmacion)
         case .review:
-            return Self(titulo: "Fichada en revisión", tono: .aviso)
+            return Self(titulo: "Marcación en revisión", tono: .aviso)
         case .rejected:
-            return Self(titulo: tituloFallo, tono: .error, detalle: "El sistema municipal rechazó la fichada.")
+            return Self(titulo: tituloFallo, tono: .error, detalle: "El sistema municipal rechazó la marcación.")
         }
     }
 
     private static var pendiente: Self {
-        Self(titulo: "Pendiente de sincronización", tono: .pendiente, detalle: "La app guardó la fichada para enviarla.")
+        Self(titulo: "Pendiente de sincronización", tono: .pendiente, detalle: "La app guardó la marcación para enviarla.")
     }
 }

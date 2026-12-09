@@ -181,7 +181,7 @@ Con `GET /v1/fichadas/{event_id}`, el agente habilitado consulta su propio recib
 | `429` | `demasiados_intentos` | La API limita los intentos inválidos por cuenta e instalación. Incluye `Retry-After` en segundos. |
 | `503` | `servicio_no_disponible` | Una dependencia necesaria impide resolver el evento. |
 
-Sin conexión, la app guarda el JWS firmado en una cola cifrada y muestra **Pendiente de sincronización**. Si vence la espera de red o recibe `429` o `5xx`, conserva el JWS y reintenta. Si recibe `Retry-After`, espera el tiempo indicado. Si recibe `401`, solicita renovar la sesión del mismo agente. Tras recibir `202`, consulta el evento por su ID. Muestra **Fichada registrada** o **Fichada registrada con observación** cuando recibe la decisión correspondiente con `checkin_id`.
+Sin conexión, la app guarda el JWS firmado en una cola cifrada y muestra **Pendiente de sincronización**. Si vence la espera de red o recibe `429` o `5xx`, conserva el JWS y reintenta. Si recibe `Retry-After`, espera el tiempo indicado. Si recibe `401`, solicita renovar la sesión del mismo agente. Tras recibir `202`, consulta el evento por su ID. Muestra **Marcación registrada** o **Marcación registrada con observación** cuando recibe la decisión correspondiente con `checkin_id`.
 
 ## Datos para la integración
 

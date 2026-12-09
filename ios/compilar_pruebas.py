@@ -27,8 +27,8 @@ def compilar(origen: str, destino: Path, firmar: bool) -> None:
         informacion = plistlib.loads((directorio_ios / "XtoolInfo.plist").read_bytes())
         informacion["AsistenciaOrigenPruebas"] = origen.rstrip("/")
         informacion["CFBundleDisplayName"] = "Asistencia · Pruebas"
-        informacion["NSCameraUsageDescription"] = "La app lee el código QR del kiosco para fichar."
-        informacion["NSBluetoothAlwaysUsageDescription"] = "La app lee la baliza Bluetooth del kiosco para fichar."
+        informacion["NSCameraUsageDescription"] = "La app lee el código QR del kiosco para marcar."
+        informacion["NSBluetoothAlwaysUsageDescription"] = "La app lee la baliza Bluetooth del kiosco para marcar."
         informacion["NSBluetoothPeripheralUsageDescription"] = informacion["NSBluetoothAlwaysUsageDescription"]
         informacion.pop("NSLocationWhenInUseUsageDescription", None)
         (directorio_pruebas / "XtoolInfo.plist").write_bytes(plistlib.dumps(informacion))

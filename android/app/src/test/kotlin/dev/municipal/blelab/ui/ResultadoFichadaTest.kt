@@ -10,9 +10,9 @@ import org.junit.Test
 class ResultadoFichadaTest {
     @Test
     fun distingueElResultadoDelLaboratorio() {
-        assertEquals("Fichada de prueba correcta", ResultadoFichada.laboratorio("accepted", "")?.titulo)
-        assertEquals("No se pudo fichar", ResultadoFichada.laboratorio("retry", "")?.titulo)
-        assertTrue(ResultadoFichada.laboratorio("assisted", "")!!.detalle!!.contains("fichada asistida"))
+        assertEquals("Marcación de prueba correcta", ResultadoFichada.laboratorio("accepted", "")?.titulo)
+        assertEquals("No se pudo marcar", ResultadoFichada.laboratorio("retry", "")?.titulo)
+        assertTrue(ResultadoFichada.laboratorio("assisted", "")!!.detalle!!.contains("marcación asistida"))
         assertEquals("Habilitá la cámara.", ResultadoFichada.laboratorio("bloqueada", "Habilitá la cámara.")?.detalle)
         assertNull(ResultadoFichada.laboratorio("listening", ""))
     }
@@ -36,7 +36,7 @@ class ResultadoFichadaTest {
         assertEquals("Pendiente de sincronización", pendiente?.titulo)
         assertEquals(TonoResultado.PENDIENTE, pendiente?.tono)
         assertNull(ResultadoFichada.productivo("salida", "actual", listOf(anterior)))
-        assertEquals("Fichada en revisión", resultado("salida", CheckInState.REVIEW)?.titulo)
+        assertEquals("Marcación en revisión", resultado("salida", CheckInState.REVIEW)?.titulo)
         assertEquals("Salida registrada con observación", resultado("salida", CheckInState.OBSERVED)?.titulo)
         assertEquals(
             "Pendiente de sincronización",

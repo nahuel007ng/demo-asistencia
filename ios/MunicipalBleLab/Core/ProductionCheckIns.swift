@@ -8,10 +8,10 @@ enum CheckInState: String, Codable {
     var message: String {
         switch self {
         case .pending: return "Pendiente de sincronización"
-        case .accepted: return "Fichada registrada"
-        case .observed: return "Fichada registrada con observación"
-        case .review: return "Fichada en revisión"
-        case .rejected: return "Fichada rechazada"
+        case .accepted: return "Marcación registrada"
+        case .observed: return "Marcación registrada con observación"
+        case .review: return "Marcación en revisión"
+        case .rejected: return "Marcación rechazada"
         }
     }
 }

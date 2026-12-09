@@ -4,9 +4,9 @@ import CryptoKit
 
 final class LabCoreTests: XCTestCase {
     func testResultadoDeLaFichadaDePrueba() {
-        XCTAssertEqual(ResultadoFichada.laboratorio(fase: "accepted", motivo: "")?.titulo, "Fichada de prueba correcta")
-        XCTAssertEqual(ResultadoFichada.laboratorio(fase: "retry", motivo: "")?.titulo, "No se pudo fichar")
-        XCTAssertTrue(ResultadoFichada.laboratorio(fase: "assisted", motivo: "")?.detalle?.contains("fichada asistida") == true)
+        XCTAssertEqual(ResultadoFichada.laboratorio(fase: "accepted", motivo: "")?.titulo, "Marcación de prueba correcta")
+        XCTAssertEqual(ResultadoFichada.laboratorio(fase: "retry", motivo: "")?.titulo, "No se pudo marcar")
+        XCTAssertTrue(ResultadoFichada.laboratorio(fase: "assisted", motivo: "")?.detalle?.contains("marcación asistida") == true)
         XCTAssertEqual(ResultadoFichada.laboratorio(fase: "bloqueada", motivo: "Habilitá la cámara.")?.detalle, "Habilitá la cámara.")
         XCTAssertNil(ResultadoFichada.laboratorio(fase: "listening", motivo: ""))
     }
@@ -24,7 +24,7 @@ final class LabCoreTests: XCTestCase {
         actual.state = .observed
         XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "Salida registrada con observación")
         actual.state = .review
-        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "Fichada en revisión")
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "Marcación en revisión")
         actual.state = .rejected
         XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "No se pudo registrar la salida")
     }

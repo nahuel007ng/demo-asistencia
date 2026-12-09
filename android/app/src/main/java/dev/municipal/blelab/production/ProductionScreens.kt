@@ -143,7 +143,7 @@ fun ProductionAttendanceScreen(
         capture = null
         failed = 0
         saving = true
-        message = "Guardando fichada"
+        message = "Guardando marcación"
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val stored = service.enqueue(kind, pair, capturedAt)
@@ -155,7 +155,7 @@ fun ProductionAttendanceScreen(
                 throw cancelled
             } catch (_: Exception) {
                 message = ""
-                falloDelIntento = "No se pudo guardar la fichada. Verificá la instalación e intentá de nuevo."
+                falloDelIntento = "No se pudo guardar la marcación. Verificá la instalación e intentá de nuevo."
             } finally {
                 saving = false
             }
@@ -207,7 +207,7 @@ fun ProductionAttendanceScreen(
                 failed++
                 message = ""
                 falloDelIntento = if (failed == 1) "No se detectó un par válido de QR y Bluetooth. Intentá de nuevo."
-                else "No se detectó un par válido. Pedile al encargado una fichada asistida o volvé a intentar."
+                else "No se detectó un par válido. Pedile al encargado una marcación asistida o volvé a intentar."
             }
         }
     }
@@ -218,7 +218,7 @@ fun ProductionAttendanceScreen(
     }
     ColumnaMunicipal(modifier, ancho = 680, desplazamiento = desplazamiento) {
         if (resultado != null) PanelResultadoFichada(resultado)
-        else Text("Fichar asistencia", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+        else Text("Marcar asistencia", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
         if (legajo != null) Text("Legajo $legajo", color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge)
         if (avisoSesion != null) AvisoDeInterfaz(avisoSesion, Modifier.fillMaxWidth())
         if (falloDelIntento != null && missing(context, permissions).isNotEmpty()) AccionAjustesDeLaApp()
@@ -242,7 +242,7 @@ fun ProductionAttendanceScreen(
         }
         val recientes = records.filterNot { it.id == identificadorIntento }.take(12)
         if (recientes.isNotEmpty()) {
-            Text("Fichadas recientes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Text("Marcaciones recientes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             recientes.forEach { registro ->
                 MunicipalGlass(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp)) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

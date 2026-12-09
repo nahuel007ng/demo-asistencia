@@ -23,7 +23,7 @@ public struct ProductionAttendanceScreen: View {
                     if let resultado = model.resultado {
                         PanelResultadoFichada(resultado: resultado)
                     } else {
-                        Text("Fichar asistencia").font(MunicipalType.bold(32, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
+                        Text("Marcar asistencia").font(MunicipalType.bold(32, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
                     }
                     if let legajo { Text("Legajo \(legajo)").font(MunicipalType.roman(16)).foregroundStyle(MunicipalColors.muted) }
                     if let avisoSesion { AvisoDeInterfaz(texto: avisoSesion) }
@@ -45,7 +45,7 @@ public struct ProductionAttendanceScreen: View {
                     .transicionDePantalla(model.listening)
                     let recientes = model.records.filter { $0.id != model.identificadorIntento }.prefix(12)
                     if !recientes.isEmpty {
-                        Text("Fichadas recientes").font(MunicipalType.bold(22, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+                        Text("Marcaciones recientes").font(MunicipalType.bold(22, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
                         ForEach(recientes) { registro in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(registro.action.capitalized).font(MunicipalType.medium(16))
@@ -131,7 +131,7 @@ private final class ProductionAttendanceModel: ObservableObject {
             defer { busy = false }
             guard await AVCaptureDevice.requestAccess(for: .video) else {
                 requiereAjustes = true
-                falloDelIntento = "Habilitá la cámara en los ajustes para fichar."
+                falloDelIntento = "Habilitá la cámara en los ajustes para marcar."
                 return
             }
             guard !informarFalloBluetooth(scanner.managerState) else { return }
@@ -148,7 +148,7 @@ private final class ProductionAttendanceModel: ObservableObject {
                 cancelAttempt()
                 failures += 1
                 falloDelIntento = failures == 1 ? "No se detectó un par válido de QR y Bluetooth. Intentá de nuevo."
-                    : "No se detectó un par válido. Pedile al encargado una fichada asistida o volvé a intentar."
+                    : "No se detectó un par válido. Pedile al encargado una marcación asistida o volvé a intentar."
             }
         }
     }
@@ -157,10 +157,10 @@ private final class ProductionAttendanceModel: ObservableObject {
         let motivo: String
         switch estado {
         case .poweredOff:
-            motivo = "Encendé Bluetooth para fichar."
+            motivo = "Encendé Bluetooth para marcar."
         case .unauthorized:
             requiereAjustes = true
-            motivo = "Habilitá el permiso de Bluetooth en los ajustes para fichar."
+            motivo = "Habilitá el permiso de Bluetooth en los ajustes para marcar."
         case .unsupported:
             motivo = "Este equipo no admite Bluetooth de baja energía."
         default:
@@ -194,7 +194,7 @@ private final class ProductionAttendanceModel: ObservableObject {
         cancelAttempt()
         busy = true
         failures = 0
-        message = "Guardando fichada"
+        message = "Guardando marcación"
         Task {
             defer { busy = false }
             do {
@@ -204,7 +204,7 @@ private final class ProductionAttendanceModel: ObservableObject {
                 message = ""
             } catch {
                 message = ""
-                falloDelIntento = "No se pudo guardar la fichada. Verificá la instalación e intentá de nuevo."
+                falloDelIntento = "No se pudo guardar la marcación. Verificá la instalación e intentá de nuevo."
                 return
             }
             await synchronize()

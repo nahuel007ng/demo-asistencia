@@ -98,7 +98,7 @@ struct CheckInScreen: View {
             if let resultadoActual {
                 PanelResultadoFichada(resultado: resultadoActual)
             } else {
-                BrandLockup(title: "Fichar asistencia")
+                BrandLockup(title: "Marcar asistencia")
             }
             if lab.state.locationState == "denegada" || lab.state.bluetoothState == "sin permiso" ||
                 (check.phase == "bloqueada" && (permisoCamara == .denied || permisoCamara == .restricted)) {
@@ -132,7 +132,7 @@ struct CheckInScreen: View {
                     .foregroundStyle(MunicipalColors.ink)
             }
         } action: {
-            MunicipalAction(title: reintento ? "Intentar de nuevo" : "Fichar",
+            MunicipalAction(title: reintento ? "Intentar de nuevo" : "Marcar",
                             enabled: !captureBusy && check.phase != "preparando") {
                 lab.startCheckIn()
             }

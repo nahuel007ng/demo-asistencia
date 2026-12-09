@@ -144,7 +144,7 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
     if (identidad != null) {
         val servicio = remember(integracion, identidad) { integracion.fichadas(identidad) }
         val avisoSesion = if (estado?.requiereRecuperacion == true) {
-            "La sesión requiere recuperación. Contactá al responsable. Las fichadas pendientes siguen guardadas."
+            "La sesión requiere recuperación. Contactá al responsable. Las marcaciones pendientes siguen guardadas."
         } else aviso
         TransicionDePantalla(RutaInicial.FICHADA) {
             ProductionAttendanceScreen(servicio, modificador, perfil ?: identidad.legajo, avisoSesion)

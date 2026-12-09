@@ -358,7 +358,7 @@ struct MunicipalSectionBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            tab("Fichar", symbol: "qrcode.viewfinder", index: 0)
+            tab("Marcar", symbol: "qrcode.viewfinder", index: 0)
             tab("Laboratorio", symbol: "flask", index: 1)
         }
         .padding(4)

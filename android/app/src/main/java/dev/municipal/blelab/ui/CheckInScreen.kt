@@ -135,13 +135,13 @@ private fun ResultPane(
     val reintento = resultado?.tono == TonoResultado.ERROR
     MunicipalPage(modifier, action = {
         MunicipalAction(
-            text = if (reintento) "Intentar de nuevo" else "Fichar",
+            text = if (reintento) "Intentar de nuevo" else "Marcar",
             enabled = !captureBusy && phase != "preparando",
             onClick = { viewModel.startCheckIn(onRequestPermissions) },
             modifier = Modifier.fillMaxWidth(),
         )
     }) {
-        if (resultado != null) PanelResultadoFichada(resultado) else BrandLockup("Fichar asistencia")
+        if (resultado != null) PanelResultadoFichada(resultado) else BrandLockup("Marcar asistencia")
         if (check.requiereAjustes) AccionAjustesDeLaApp()
         if (!state.capabilities.locationServiceEnabled) {
             Column {

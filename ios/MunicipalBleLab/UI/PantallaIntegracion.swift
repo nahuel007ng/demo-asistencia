@@ -173,7 +173,7 @@ private final class ModeloIntegracion: ObservableObject {
     func actualizarAviso() async {
         guard let estado = try? await integracion?.sesion.estado() else { return }
         aviso = estado.requiereRecuperacion
-            ? "La sesión requiere recuperación. Contactá al responsable. Las fichadas pendientes siguen guardadas."
+            ? "La sesión requiere recuperación. Contactá al responsable. Las marcaciones pendientes siguen guardadas."
             : nil
     }
 }
