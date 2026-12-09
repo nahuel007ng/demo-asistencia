@@ -92,6 +92,8 @@ final class LabController: ObservableObject {
     private var summaryTick = 0
     private var reportedWriteFailure = false
     private var checkInArmWhenReady = false
+    private var solicitudCamaraDeMarcacion: UUID?
+    private var receptorAntesDeMarcar: ReceiverConfig?
 
     init() {
         timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
@@ -194,11 +196,32 @@ final class LabController: ObservableObject {
             return
         }
         state.checkIn = CheckInUi(phase: "preparando", failures: state.checkIn.failures)
+        let solicitud = UUID()
+        solicitudCamaraDeMarcacion = solicitud
         AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
             DispatchQueue.main.async {
-                self?.continueCheckIn(cameraGranted: granted)
+                guard let self, self.solicitudCamaraDeMarcacion == solicitud else { return }
+                self.solicitudCamaraDeMarcacion = nil
+                self.continueCheckIn(cameraGranted: granted)
             }
         }
+    }
+
+    func cancelarMarcacion() {
+        let intento = state.checkIn
+        guard intento.listening || intento.phase == "preparando" else { return }
+        solicitudCamaraDeMarcacion = nil
+        state.checkIn = CheckInUi(failures: intento.failures)
+        liberarRecepcionDeMarcacion(propia: intento.ownsScan || checkInArmWhenReady)
+        publish(status: "Lectura cancelada")
+    }
+
+    func interrumpirEscaneoDeMarcacion(_ motivo: String) {
+        let intento = state.checkIn
+        guard intento.listening else { return }
+        indicarFalloDeFichada(motivo)
+        liberarRecepcionDeMarcacion(propia: intento.ownsScan)
+        publish(status: motivo)
     }
 
     func onQrText(_ text: String) {
@@ -695,6 +718,7 @@ final class LabController: ObservableObject {
         }
         let owned = !state.receiverDesired
         let alreadyCustom = state.receiver.protocolName == "custom" && state.receiverScanning
+        receptorAntesDeMarcar = state.receiver
         state.receiver.protocolName = "custom"
         state.receiver.periodSeconds = Simulation.periodSeconds
         if owned {
@@ -713,8 +737,8 @@ final class LabController: ObservableObject {
 
     private func informarFalloDeFichadaPreparada(_ motivo: String) {
         guard checkInArmWhenReady else { return }
-        checkInArmWhenReady = false
         indicarFalloDeFichada(motivo)
+        liberarRecepcionDeMarcacion(propia: true)
     }
 
     private func indicarFalloDeFichada(_ motivo: String) {
@@ -765,17 +789,24 @@ final class LabController: ObservableObject {
         state.checkIn.step = view.payload?.step
         state.checkIn.failures = view.consecutiveFailures
         state.checkIn.ownsScan = false
-        if owned {
-            capture?.stop()
-            capture = nil
-            state.receiverDesired = false
-            state.capturePhase = CapturePhase.idle.rawValue
-            startPending = false
-            stopRadio(log: true)
-            record(type: EventTypes.sessionStop)
-            finishStore()
-        }
+        liberarRecepcionDeMarcacion(propia: owned)
         publish(status: view.message)
+    }
+
+    private func liberarRecepcionDeMarcacion(propia: Bool) {
+        guard let previo = receptorAntesDeMarcar else { return }
+        receptorAntesDeMarcar = nil
+        checkInArmWhenReady = false
+        if propia {
+            startPending = false
+            if state.receiverDesired { stopReceiver() }
+            state.receiver = previo
+        } else {
+            let cambiaProtocolo = state.receiver.protocolName != previo.protocolName
+            if cambiaProtocolo && state.receiverDesired { stopRadio(log: false) }
+            state.receiver = previo
+            if cambiaProtocolo && state.receiverDesired && !suspendedByBluetooth { startRadio() }
+        }
     }
 
     private func publish(status: String) {

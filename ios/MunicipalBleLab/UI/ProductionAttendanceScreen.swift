@@ -29,10 +29,7 @@ public struct ProductionAttendanceScreen: View {
                     if model.requiereAjustes { Button("Abrir ajustes de la app") { openAppSettings() } }
                     if !model.message.isEmpty { Text(model.message).font(MunicipalType.roman(16)).foregroundStyle(MunicipalColors.muted) }
                     Group {
-                        if model.listening {
-                            QrScanner(onText: model.qr).frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 18))
-                                .padding(8)
-                        } else if tamanoLetra >= .xxLarge {
+                        if tamanoLetra >= .xxLarge {
                             VStack(spacing: 8) { botones }
                                 .padding(14)
                         } else {
@@ -41,7 +38,6 @@ public struct ProductionAttendanceScreen: View {
                         }
                     }
                     .municipalGlass()
-                    .transicionDePantalla(model.listening)
                     TimelineView(.periodic(from: Date(), by: 15)) { _ in
                         historial(ahora: Date())
                     }
@@ -61,8 +57,11 @@ public struct ProductionAttendanceScreen: View {
             guard scene == .active else { return }
             await model.synchronizeWhileVisible()
         }
-        .onChange(of: scene) { phase in if phase != .active { model.cancelAttempt() } }
-        .onDisappear { model.cancelAttempt() }
+        .onChange(of: scene) { fase in
+            if fase == .background { model.cancelarEscaneo() }
+        }
+        .ventanaEscaneo(fase: $model.faseEscaneo, onQr: model.qr, onError: model.informarFalloDeCamara,
+                        cancelar: model.cancelarEscaneo) { EmptyView() }
     }
 
     private func historial(ahora: Date) -> some View {
@@ -99,7 +98,8 @@ public struct ProductionAttendanceScreen: View {
 @MainActor
 private final class ProductionAttendanceModel: ObservableObject {
     @Published private(set) var message = ""
-    @Published private(set) var listening = false
+    @Published var faseEscaneo: FaseEscaneo?
+    private var escuchando: Bool { attempt != nil }
     @Published private(set) var busy = false
     @Published private(set) var records: [PendingCheckIn] = []
     @Published private(set) var identificadorIntento: String?
@@ -111,6 +111,7 @@ private final class ProductionAttendanceModel: ObservableObject {
     private var action = "entrada"
     private var failures = 0
     private var timeout: Task<Void, Never>?
+    private var solicitudCamara: UUID?
 
     var resultado: ResultadoFichada? {
         ResultadoFichada.productivo(accion: action, identificador: identificadorIntento, registros: records, fallo: falloDelIntento)
@@ -120,7 +121,7 @@ private final class ProductionAttendanceModel: ObservableObject {
         let scanner = CustomScanner(serviceUUID: ProductionEvidence.serviceUUID)
         scanner.onPacket = { [weak self] data, _ in self?.ble(data) }
         scanner.onState = { [weak self] state in
-            guard let self, self.listening else { return }
+            guard let self, self.escuchando else { return }
             if state == .poweredOn { self.scanner.start() }
             _ = self.informarFalloBluetooth(state)
         }
@@ -132,16 +133,21 @@ private final class ProductionAttendanceModel: ObservableObject {
     }
 
     func start(_ action: String) {
-        guard !busy && !listening else { return }
+        guard !busy && faseEscaneo == nil else { return }
         self.action = action
         identificadorIntento = nil
         falloDelIntento = nil
         requiereAjustes = false
         message = ""
         busy = true
+        let solicitud = UUID()
+        solicitudCamara = solicitud
         Task {
+            let concedido = await AVCaptureDevice.requestAccess(for: .video)
+            guard solicitudCamara == solicitud else { return }
+            solicitudCamara = nil
             defer { busy = false }
-            guard await AVCaptureDevice.requestAccess(for: .video) else {
+            guard concedido else {
                 requiereAjustes = true
                 falloDelIntento = "Habilitá la cámara en los ajustes para marcar."
                 return
@@ -149,18 +155,16 @@ private final class ProductionAttendanceModel: ObservableObject {
             guard !informarFalloBluetooth(scanner.managerState) else { return }
             startMillis = Self.monotonicMillis()
             attempt = ProductionCapture()
-            listening = true
-            message = "Leyendo QR y Bluetooth"
+            faseEscaneo = .leyendo
             scanner.start()
             timeout = Task {
                 do {
                     try await Task.sleep(nanoseconds: UInt64(ProductionEvidence.attemptMillis) * 1_000_000)
                 } catch { return }
-                guard listening else { return }
-                cancelAttempt()
+                guard escuchando else { return }
                 failures += 1
-                falloDelIntento = failures == 1 ? "No se detectó un par válido de QR y Bluetooth. Intentá de nuevo."
-                    : "No se detectó un par válido. Pedile al encargado una marcación asistida o volvé a intentar."
+                fallarEscaneo(failures == 1 ? "No se detectó un par válido de QR y Bluetooth. Intentá de nuevo."
+                    : "No se detectó un par válido. Pedile al encargado una marcación asistida o volvé a intentar.")
             }
         }
     }
@@ -178,18 +182,36 @@ private final class ProductionAttendanceModel: ObservableObject {
         default:
             return false
         }
-        cancelAttempt()
-        falloDelIntento = motivo
+        if escuchando { fallarEscaneo(motivo) }
+        else { falloDelIntento = motivo }
         return true
     }
 
-    func cancelAttempt() {
+    func cancelarEscaneo() {
+        if solicitudCamara != nil {
+            solicitudCamara = nil
+            busy = false
+        }
+        detenerLectura()
+        faseEscaneo = nil
+    }
+
+    func informarFalloDeCamara() {
+        guard escuchando else { return }
+        fallarEscaneo("No se pudo abrir la cámara. Intentá de nuevo.")
+    }
+
+    private func fallarEscaneo(_ motivo: String) {
+        detenerLectura()
+        faseEscaneo = .error
+        falloDelIntento = motivo
+    }
+
+    private func detenerLectura() {
         timeout?.cancel()
         timeout = nil
-        if listening { scanner.stop() }
+        if escuchando { scanner.stop() }
         attempt = nil
-        listening = false
-        if message == "Leyendo QR y Bluetooth" { message = "" }
     }
 
     func qr(_ text: String) {
@@ -203,7 +225,8 @@ private final class ProductionAttendanceModel: ObservableObject {
     private func finish(_ pair: CapturedEvidence) {
         let capturedAt = Date()
         let kind = action
-        cancelAttempt()
+        detenerLectura()
+        faseEscaneo = .correcto
         busy = true
         failures = 0
         message = "Guardando marcación"

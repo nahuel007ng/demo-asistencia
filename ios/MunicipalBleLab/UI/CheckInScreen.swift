@@ -5,15 +5,28 @@ import AVFoundation
 struct CheckInScreen: View {
     @ObservedObject var lab: LabController
 
+    @Environment(\.scenePhase) private var escena
+    @State private var faseEscaneo: FaseEscaneo?
+
     var body: some View {
-        Group {
-            if lab.state.checkIn.listening {
-                listening
-            } else {
-                result
+        result
+            .anunciarResultadoFichada(resultado)
+            .onChange(of: lab.state.checkIn.phase) { nueva in
+                faseEscaneo = faseEscaneoDeLaboratorio(faseEscaneo, faseMarcacion: nueva)
             }
-        }
-        .anunciarResultadoFichada(resultado)
+            .onChange(of: escena) { nueva in
+                if nueva == .background { cancelarEscaneo() }
+            }
+            .ventanaEscaneo(fase: $faseEscaneo, onQr: lab.onQrText, onError: {
+                lab.interrumpirEscaneoDeMarcacion("No se pudo abrir la cámara. Intentá de nuevo.")
+            }, cancelar: cancelarEscaneo) {
+                listeningStatus
+            }
+    }
+
+    private func cancelarEscaneo() {
+        faseEscaneo = nil
+        lab.cancelarMarcacion()
     }
 
     private var resultado: ResultadoFichada? {
@@ -21,59 +34,10 @@ struct CheckInScreen: View {
         return ResultadoFichada.laboratorio(fase: fichada.phase, motivo: fichada.message)
     }
 
-    private var listening: some View {
-        GeometryReader { proxy in
-            let wide = proxy.size.width >= 620 && proxy.size.height < proxy.size.width * 0.75
-            let width = max(0, min(wide ? 860 : 520, proxy.size.width - 24))
-            let cameraHeight = min(400, max(120, wide ? proxy.size.height - 24 : proxy.size.height * 0.57))
-            ScrollView {
-                Group {
-                    if wide {
-                        HStack(spacing: 12) {
-                            camera(height: cameraHeight)
-                                .frame(width: (width - 12) * 0.55)
-                            listeningStatus
-                        }
-                    } else {
-                        VStack(spacing: 12) {
-                            camera(height: cameraHeight)
-                            listeningStatus
-                        }
-                    }
-                }
-                .frame(width: width)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity)
-            }
-        }
-    }
-
-    private func camera(height: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        return QrScanner { text in lab.onQrText(text) }
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .clipShape(shape)
-            .overlay {
-                let viewfinder = ViewfinderFrame()
-                ZStack {
-                    viewfinder.stroke(.black.opacity(0.64), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-                    viewfinder.stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                    shape.strokeBorder(.white.opacity(0.42))
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
-    }
-
     private var listeningStatus: some View {
         let check = lab.state.checkIn
         let remainingMs = max(Simulation.checkInLimitMs - max(check.elapsedMs, 0), 0)
         return VStack(alignment: .leading, spacing: 8) {
-            Text(CheckInCopy.listening)
-                .font(MunicipalType.medium(17, relativeTo: .headline))
-                .foregroundStyle(MunicipalColors.ink)
-                .accessibilityAddTraits(.isHeader)
             statusLine(systemImage: "viewfinder", title: "QR leído", seen: check.qrText != nil)
             statusLine(systemImage: "dot.radiowaves.left.and.right", title: "Baliza oída", seen: check.bleIdentifier != nil)
             CountdownRing(
@@ -149,28 +113,6 @@ struct CheckInScreen: View {
                 .font(seen ? MunicipalType.medium(14, relativeTo: .subheadline) : MunicipalType.roman(14, relativeTo: .subheadline))
         }
         .foregroundStyle(tint)
-    }
-}
-
-private struct ViewfinderFrame: Shape {
-    func path(in rect: CGRect) -> Path {
-        let side = min(min(rect.width, rect.height) * 0.68, 280)
-        let arm = min(side * 0.18, 28)
-        let left = rect.midX - side / 2
-        let right = left + side
-        let top = rect.midY - side / 2
-        let bottom = top + side
-        return Path { path in
-            func corner(x: CGFloat, y: CGFloat, dx: CGFloat, dy: CGFloat) {
-                path.move(to: CGPoint(x: x, y: y + dy))
-                path.addLine(to: CGPoint(x: x, y: y))
-                path.addLine(to: CGPoint(x: x + dx, y: y))
-            }
-            corner(x: left, y: top, dx: arm, dy: arm)
-            corner(x: right, y: top, dx: -arm, dy: arm)
-            corner(x: left, y: bottom, dx: arm, dy: -arm)
-            corner(x: right, y: bottom, dx: -arm, dy: -arm)
-        }
     }
 }
 

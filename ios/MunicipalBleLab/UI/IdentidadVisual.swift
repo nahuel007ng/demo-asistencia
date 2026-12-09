@@ -22,6 +22,40 @@ func rutaDeInicio(lecturaLista: Bool, destino: RutaInicial) -> RutaInicial {
 
 func duracionTransicion(reducirMovimiento: Bool) -> Double { reducirMovimiento ? 0 : 0.2 }
 
+enum FaseEscaneo: Equatable {
+    case leyendo, correcto, error
+
+    var color: Int {
+        switch self {
+        case .leyendo: return PaletaOscura.acento
+        case .correcto: return PaletaOscura.confirmacion
+        case .error: return PaletaOscura.error
+        }
+    }
+
+    var mensaje: String {
+        switch self {
+        case .leyendo: return "Leyendo QR y Bluetooth"
+        case .correcto: return "QR y Bluetooth leídos"
+        case .error: return "No se pudo completar la lectura"
+        }
+    }
+
+    func pulsa(reducirMovimiento: Bool) -> Bool { self == .leyendo && !reducirMovimiento }
+}
+
+let duracionResultadoEscaneoNs: UInt64 = 700_000_000
+
+func faseEscaneoDeLaboratorio(_ actual: FaseEscaneo?, faseMarcacion: String) -> FaseEscaneo? {
+    if faseMarcacion == "listening" { return .leyendo }
+    guard actual == .leyendo else { return nil }
+    switch faseMarcacion {
+    case "accepted": return .correcto
+    case "retry", "assisted", "bloqueada": return .error
+    default: return nil
+    }
+}
+
 func colorResultado(_ tono: TonoResultado) -> Int {
     switch tono {
     case .confirmacion: return PaletaOscura.confirmacion

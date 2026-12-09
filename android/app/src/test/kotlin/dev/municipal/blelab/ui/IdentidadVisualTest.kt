@@ -7,6 +7,19 @@ import androidx.compose.ui.graphics.toArgb
 import java.io.File
 
 class IdentidadVisualTest {
+    @Test fun elMarcoRepresentaElResultadoDelIntento() {
+        val leyendo = faseEscaneoDeLaboratorio(null, "listening")
+        assertEquals(FaseEscaneo.LEYENDO, leyendo)
+        assertEquals(PaletaOscura.acento, leyendo?.color)
+        assertTrue(leyendo!!.pulsa(reducirMovimiento = false))
+        assertEquals(false, leyendo.pulsa(reducirMovimiento = true))
+        assertEquals(PaletaOscura.confirmacion, faseEscaneoDeLaboratorio(leyendo, "accepted")?.color)
+        assertEquals(PaletaOscura.error, faseEscaneoDeLaboratorio(leyendo, "retry")?.color)
+        assertEquals(PaletaOscura.error, faseEscaneoDeLaboratorio(leyendo, "bloqueada")?.color)
+        assertEquals(null, faseEscaneoDeLaboratorio(null, "accepted"))
+        assertEquals(null, faseEscaneoDeLaboratorio(leyendo, "idle"))
+    }
+
     @Test fun elArranqueNativoUsaFondoYReservaElLogoParaLaPantallaDeCarga() {
         val tema = File("src/main/res/values-v31/themes.xml").readText()
         assertTrue(tema.contains("windowSplashScreenBackground\">@color/fondo_municipal"))

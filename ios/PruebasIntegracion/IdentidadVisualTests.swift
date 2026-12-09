@@ -2,6 +2,19 @@ import XCTest
 @testable import MunicipalBleLab
 
 final class IdentidadVisualTests: XCTestCase {
+    func testElMarcoRepresentaElResultadoDelIntento() throws {
+        let leyendo = try XCTUnwrap(faseEscaneoDeLaboratorio(nil, faseMarcacion: "listening"))
+        XCTAssertEqual(leyendo, .leyendo)
+        XCTAssertEqual(leyendo.color, PaletaOscura.acento)
+        XCTAssertTrue(leyendo.pulsa(reducirMovimiento: false))
+        XCTAssertFalse(leyendo.pulsa(reducirMovimiento: true))
+        XCTAssertEqual(faseEscaneoDeLaboratorio(leyendo, faseMarcacion: "accepted")?.color, PaletaOscura.confirmacion)
+        XCTAssertEqual(faseEscaneoDeLaboratorio(leyendo, faseMarcacion: "retry")?.color, PaletaOscura.error)
+        XCTAssertEqual(faseEscaneoDeLaboratorio(leyendo, faseMarcacion: "bloqueada")?.color, PaletaOscura.error)
+        XCTAssertNil(faseEscaneoDeLaboratorio(nil, faseMarcacion: "accepted"))
+        XCTAssertNil(faseEscaneoDeLaboratorio(leyendo, faseMarcacion: "idle"))
+    }
+
     func testElArranqueNativoReservaElLogoParaLaPantallaDeCarga() throws {
         let ios = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         for ruta in ["MunicipalBleLab/Info.plist", "XtoolInfo.plist"] {

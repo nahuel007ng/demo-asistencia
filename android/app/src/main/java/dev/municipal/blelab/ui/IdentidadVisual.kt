@@ -21,6 +21,24 @@ internal fun rutaDeInicio(lecturaLista: Boolean, destino: RutaInicial): RutaInic
 
 internal fun duracionTransicion(reducirMovimiento: Boolean): Int = if (reducirMovimiento) 0 else 200
 
+internal enum class FaseEscaneo(val color: Int, val mensaje: String) {
+    LEYENDO(PaletaOscura.acento, "Leyendo QR y Bluetooth"),
+    CORRECTO(PaletaOscura.confirmacion, "QR y Bluetooth leídos"),
+    ERROR(PaletaOscura.error, "No se pudo completar la lectura");
+
+    fun pulsa(reducirMovimiento: Boolean) = this == LEYENDO && !reducirMovimiento
+}
+
+internal const val DURACION_RESULTADO_ESCANEO_MS = 700L
+
+internal fun faseEscaneoDeLaboratorio(actual: FaseEscaneo?, faseMarcacion: String): FaseEscaneo? = when {
+    faseMarcacion == "listening" -> FaseEscaneo.LEYENDO
+    actual != FaseEscaneo.LEYENDO -> null
+    faseMarcacion == "accepted" -> FaseEscaneo.CORRECTO
+    faseMarcacion in listOf("retry", "assisted", "bloqueada") -> FaseEscaneo.ERROR
+    else -> null
+}
+
 internal fun colorResultado(tono: TonoResultado): Int = when (tono) {
     TonoResultado.CONFIRMACION -> PaletaOscura.confirmacion
     TonoResultado.ERROR -> PaletaOscura.error

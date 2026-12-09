@@ -210,6 +210,26 @@ class LabController(
         onThread { startCheckInOnThread() }
     }
 
+    fun cancelarMarcacion() {
+        onThread {
+            val intento = uiState.value.checkIn
+            if (!intento.listening && intento.phase != "preparando") return@onThread
+            uiState.update { it.copy(checkIn = CheckInUi(failures = intento.failures)) }
+            liberarRecepcionDeMarcacion(intento.ownsScan)
+            publish(status = "Lectura cancelada")
+        }
+    }
+
+    fun interrumpirEscaneoDeMarcacion(motivo: String) {
+        onThread {
+            val intento = uiState.value.checkIn
+            if (!intento.listening) return@onThread
+            indicarFalloDeFichada(motivo)
+            liberarRecepcionDeMarcacion(intento.ownsScan)
+            publish(status = motivo)
+        }
+    }
+
     fun onQrText(text: String) {
         onThread {
             val check = uiState.value.checkIn
@@ -752,7 +772,10 @@ class LabController(
         )
     }
 
+    private var receptorAntesDeMarcar: ReceiverConfig? = null
+
     private fun startCheckInOnThread() {
+        if (uiState.value.checkIn.listening) return
         if (capture?.phase == CapturePhase.RUNNING || capture?.phase == CapturePhase.GAP) {
             publish(status = "La captura de laboratorio está en curso")
             indicarFalloDeFichada("Esperá a que termine la captura de laboratorio.")
@@ -772,6 +795,7 @@ class LabController(
             return
         }
         val owned = !uiState.value.receiverDesired
+        receptorAntesDeMarcar = uiState.value.receiver
         uiState.update {
             it.copy(receiver = it.receiver.copy(protocol = "custom", periodSeconds = Simulation.PERIOD_SECONDS))
         }
@@ -779,6 +803,7 @@ class LabController(
             startReceiverOnThread()
             if (!uiState.value.receiverDesired) {
                 indicarFalloDeFichada(uiState.value.status)
+                liberarRecepcionDeMarcacion(owned)
                 return
             }
         } else {
@@ -846,15 +871,26 @@ class LabController(
                 ),
             )
         }
-        if (owned) {
+        liberarRecepcionDeMarcacion(owned)
+        publish(status = view.message)
+    }
+
+    private fun liberarRecepcionDeMarcacion(propia: Boolean) {
+        val previo = receptorAntesDeMarcar ?: return
+        receptorAntesDeMarcar = null
+        val activa = uiState.value.receiverDesired
+        if (propia && activa) {
             capture?.stop()
             capture = null
             uiState.update { it.copy(receiverDesired = false, capturePhase = "idle") }
             stopReceiverRadio(log = true)
             record(EventTypes.SESSION_STOP, role = "receiver")
             closeStoreIfIdle()
+        } else if (activa) {
+            stopReceiverRadio(log = false)
         }
-        publish(status = view.message)
+        uiState.update { it.copy(receiver = previo) }
+        if (!propia && activa) startReceiverRadio()
     }
 
     private fun record(

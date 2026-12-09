@@ -44,10 +44,11 @@ fun QrImage(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun QrCamera(onText: (String) -> Unit, modifier: Modifier = Modifier) {
+fun QrCamera(onText: (String) -> Unit, modifier: Modifier = Modifier, onError: () -> Unit = {}) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnText by rememberUpdatedState(onText)
+    val informarError by rememberUpdatedState(onError)
     val previewView = remember(context) {
         PreviewView(context).apply {
             // A TextureView keeps the preview inside the Compose clip.
@@ -79,7 +80,7 @@ fun QrCamera(onText: (String) -> Unit, modifier: Modifier = Modifier) {
                 provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
                 boundProvider = provider
             } catch (_: Exception) {
-                // The check-in flow handles permission and timeout feedback.
+                informarError()
             }
         }, executor)
         onDispose {

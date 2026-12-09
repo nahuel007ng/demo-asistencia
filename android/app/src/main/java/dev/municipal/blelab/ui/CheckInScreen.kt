@@ -1,43 +1,31 @@
 package dev.municipal.blelab.ui
 
 import android.os.SystemClock
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.municipal.blelab.R
-import dev.municipal.blelab.core.CheckInCopy
 import dev.municipal.blelab.core.Simulation
 import dev.municipal.blelab.session.LabUiState
 
@@ -49,64 +37,35 @@ fun CheckInScreen(
     onOpenLocationSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (state.checkIn.listening) {
-        ListeningPane(state, viewModel, modifier)
-    } else {
-        ResultPane(state, onRequestPermissions, onOpenLocationSettings, viewModel, modifier)
+    var fase by remember { mutableStateOf<FaseEscaneo?>(null) }
+    LaunchedEffect(state.checkIn.phase) {
+        fase = faseEscaneoDeLaboratorio(fase, state.checkIn.phase)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        fase = null
+        viewModel.cancelarMarcacion()
+    }
+    ResultPane(state, onRequestPermissions, onOpenLocationSettings, viewModel, modifier)
+    fase?.let { actual ->
+        VentanaEscaneo(
+            actual, cancelar = {
+                fase = null
+                viewModel.cancelarMarcacion()
+            },
+            cerrar = { fase = null },
+            camara = { QrCamera(viewModel::onQrText, it, viewModel::informarFalloDeCamara) },
+            detalle = { ListeningStatus(state) },
+        )
     }
 }
 
 @Composable
-private fun ListeningPane(state: LabUiState, viewModel: LabViewModel, modifier: Modifier) {
-    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val wide = maxWidth >= 620.dp && maxHeight < maxWidth * 0.75f
-        val cameraHeight = if (wide) {
-            (maxHeight - 24.dp).coerceIn(120.dp, 400.dp)
-        } else {
-            (maxHeight * 0.57f).coerceIn(120.dp, 400.dp)
-        }
-        val layout = Modifier
-            .padding(horizontal = 12.dp)
-            .widthIn(max = if (wide) 860.dp else 520.dp)
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 12.dp)
-        if (wide) {
-            Row(layout, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CameraPane(viewModel::onQrText, Modifier.weight(1.2f).height(cameraHeight))
-                ListeningStatus(state, Modifier.weight(1f))
-            }
-        } else {
-            Column(layout, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CameraPane(viewModel::onQrText, Modifier.fillMaxWidth().height(cameraHeight))
-                ListeningStatus(state, Modifier.fillMaxWidth())
-            }
-        }
-    }
-}
-
-@Composable
-private fun CameraPane(onText: (String) -> Unit, modifier: Modifier) {
-    val shape = RoundedCornerShape(24.dp)
-    Box(modifier.clip(shape).background(MunicipalColors.surface).border(1.dp, Color.White.copy(alpha = 0.42f), shape)) {
-        QrCamera(onText = onText, modifier = Modifier.matchParentSize())
-        ViewfinderFrame(Modifier.matchParentSize())
-    }
-}
-
-@Composable
-private fun ListeningStatus(state: LabUiState, modifier: Modifier) {
+private fun ListeningStatus(state: LabUiState) {
     val check = state.checkIn
     val elapsed = (SystemClock.elapsedRealtime() - check.startedElapsed).coerceAtLeast(0L)
     val remaining = (Simulation.CHECKIN_LIMIT_MS - elapsed).coerceAtLeast(0L)
-    MunicipalGlass(modifier) {
+    MunicipalGlass(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                CheckInCopy.LISTENING,
-                color = MunicipalColors.ink,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
-            )
             StatusLine(R.drawable.ic_qr_mark, "QR leído", seen = check.qrText != null)
             StatusLine(R.drawable.ic_beacon, "Baliza oída", seen = check.bleIdentifier != null)
             CountdownRing(
@@ -191,30 +150,5 @@ private fun StatusLine(icon: Int, label: String, seen: Boolean) {
             color = tint,
             style = if (seen) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
         )
-    }
-}
-
-@Composable
-private fun ViewfinderFrame(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val side = (size.minDimension * 0.68f).coerceAtMost(280.dp.toPx())
-        val arm = (side * 0.18f).coerceAtMost(28.dp.toPx())
-        val left = (size.width - side) / 2
-        val top = (size.height - side) / 2
-        val right = left + side
-        val bottom = top + side
-        val frame = Path().apply {
-            fun corner(x: Float, y: Float, dx: Float, dy: Float) {
-                moveTo(x, y + dy)
-                lineTo(x, y)
-                lineTo(x + dx, y)
-            }
-            corner(left, top, arm, arm)
-            corner(right, top, -arm, arm)
-            corner(left, bottom, arm, -arm)
-            corner(right, bottom, -arm, -arm)
-        }
-        drawPath(frame, Color.Black.copy(alpha = 0.64f), style = Stroke(6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(frame, Color.White, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }

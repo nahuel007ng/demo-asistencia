@@ -48,7 +48,10 @@ fun LabApp(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    SectionBar(selected = tab, onSelect = { tab = it })
+                    SectionBar(selected = tab, onSelect = {
+                        if (tab == 1 && it != tab) viewModel.cancelarMarcacion()
+                        tab = it
+                    })
                 }
             },
         ) { padding ->

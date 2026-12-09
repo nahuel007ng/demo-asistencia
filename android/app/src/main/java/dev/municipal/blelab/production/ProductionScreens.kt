@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
@@ -37,7 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
@@ -67,7 +65,8 @@ import dev.municipal.blelab.ui.ResultadoFichada
 import dev.municipal.blelab.ui.AvisoDeInterfaz
 import dev.municipal.blelab.ui.ColumnaMunicipal
 import dev.municipal.blelab.ui.MunicipalGlass
-import dev.municipal.blelab.ui.TransicionDePantalla
+import dev.municipal.blelab.ui.FaseEscaneo
+import dev.municipal.blelab.ui.VentanaEscaneo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -105,6 +104,7 @@ fun ProductionAttendanceScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var capture by remember(service) { mutableStateOf<ProductionCapture?>(null) }
+    var faseEscaneo by remember(service) { mutableStateOf<FaseEscaneo?>(null) }
     var started by remember(service) { mutableStateOf(0L) }
     var action by rememberSaveable(service) { mutableStateOf("entrada") }
     var message by remember(service) { mutableStateOf("") }
@@ -117,9 +117,19 @@ fun ProductionAttendanceScreen(
     val permissions = remember { LabPermissions.forCheckIn(Build.VERSION.SDK_INT) }
 
     fun begin() {
+        if (faseEscaneo != null || saving) return
         started = SystemClock.elapsedRealtime()
         capture = ProductionCapture()
-        message = "Leyendo QR y Bluetooth"
+        faseEscaneo = FaseEscaneo.LEYENDO
+    }
+    fun cancelarEscaneo() {
+        capture = null
+        faseEscaneo = null
+    }
+    fun fallarEscaneo(motivo: String) {
+        capture = null
+        faseEscaneo = FaseEscaneo.ERROR
+        falloDelIntento = motivo
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (missing(context, permissions).isEmpty()) begin() else falloDelIntento = "Habilitá los permisos de la app desde los ajustes."
@@ -144,6 +154,7 @@ fun ProductionAttendanceScreen(
         val capturedAt = System.currentTimeMillis()
         val kind = action
         capture = null
+        faseEscaneo = FaseEscaneo.CORRECTO
         failed = 0
         saving = true
         message = "Guardando marcación"
@@ -167,8 +178,7 @@ fun ProductionAttendanceScreen(
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        capture = null
-        if (message == "Leyendo QR y Bluetooth") message = ""
+        cancelarEscaneo()
     }
     LaunchedEffect(service, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -198,21 +208,17 @@ fun ProductionAttendanceScreen(
                 }
             }, onFailed = { _, _ ->
                 if (capture === attempt) {
-                    capture = null
-                    message = ""
-                    falloDelIntento = "No se pudo iniciar Bluetooth. Revisá los ajustes e intentá de nuevo."
+                    fallarEscaneo("No se pudo iniciar Bluetooth. Revisá los ajustes e intentá de nuevo.")
                 }
             })
             onDispose { scanner.stop() }
         }
         LaunchedEffect(attempt) {
-            delay(ProductionEvidence.ATTEMPT_MS)
+            delay((ProductionEvidence.ATTEMPT_MS - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(0))
             if (capture === attempt) {
-                capture = null
                 failed++
-                message = ""
-                falloDelIntento = if (failed == 1) "No se detectó un par válido de QR y Bluetooth. Intentá de nuevo."
-                else "No se detectó un par válido. Pedile al encargado una marcación asistida o volvé a intentar."
+                fallarEscaneo(if (failed == 1) "No se detectó un par válido de QR y Bluetooth. Intentá de nuevo."
+                    else "No se detectó un par válido. Pedile al encargado una marcación asistida o volvé a intentar.")
             }
         }
     }
@@ -230,24 +236,30 @@ fun ProductionAttendanceScreen(
         if (avisoSesion != null) AvisoDeInterfaz(avisoSesion, Modifier.fillMaxWidth())
         if (falloDelIntento != null && missing(context, permissions).isNotEmpty()) AccionAjustesDeLaApp()
         if (message.isNotEmpty()) Text(message, color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge)
-        TransicionDePantalla(attempt != null, Modifier.fillMaxWidth()) {
-            MunicipalGlass(Modifier.fillMaxWidth()) {
-                if (attempt != null) {
-                    QrCamera(onText = { texto ->
-                        if (capture === attempt) attempt.onQr(texto, SystemClock.elapsedRealtime() - started)?.let(::complete)
-                    }, modifier = Modifier.padding(8.dp).fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)))
-                } else {
-                    AccionesDeFichada(!saving) { movimiento ->
-                        action = movimiento
-                        identificadorIntento = null
-                        falloDelIntento = null
-                        message = ""
-                        if (missing(context, permissions).isEmpty()) begin() else permission.launch(permissions.toTypedArray())
-                    }
-                }
+        MunicipalGlass(Modifier.fillMaxWidth()) {
+            AccionesDeFichada(!saving) { movimiento ->
+                action = movimiento
+                identificadorIntento = null
+                falloDelIntento = null
+                message = ""
+                if (missing(context, permissions).isEmpty()) begin() else permission.launch(permissions.toTypedArray())
             }
         }
         TarjetaMarcacionesRecientes(records, ahora)
+    }
+    faseEscaneo?.let { fase ->
+        VentanaEscaneo(
+            fase, cancelar = ::cancelarEscaneo, cerrar = { faseEscaneo = null },
+            camara = { marco ->
+                QrCamera(onText = { texto ->
+                    if (attempt != null && capture === attempt) {
+                        attempt.onQr(texto, SystemClock.elapsedRealtime() - started)?.let(::complete)
+                    }
+                }, modifier = marco, onError = {
+                    if (capture != null) fallarEscaneo("No se pudo abrir la cámara. Intentá de nuevo.")
+                })
+            },
+        )
     }
 }
 

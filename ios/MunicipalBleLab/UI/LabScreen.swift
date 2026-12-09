@@ -21,7 +21,10 @@ struct LabScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .transicionDePantalla(tab)
-            MunicipalSectionBar(selected: tab) { tab = $0 }
+            MunicipalSectionBar(selected: tab) {
+                if tab == 0 && $0 != tab { lab.cancelarMarcacion() }
+                tab = $0
+            }
         }
         .background { MunicipalBackdrop().ignoresSafeArea() }
         .foregroundStyle(MunicipalColors.ink)
