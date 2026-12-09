@@ -1,37 +1,40 @@
 package dev.municipal.blelab.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import dev.municipal.blelab.R
 import dev.municipal.blelab.production.asistenciaDeDemostracion
 import dev.municipal.blelab.production.licenciasDeDemostracion
+
+private enum class HerramientaDePrueba { KIOSCO, LABORATORIO }
 
 @Composable
 fun LabApp(
@@ -41,57 +44,56 @@ fun LabApp(
     onOpenBluetoothSettings: () -> Unit,
     onOpenLocationSettings: () -> Unit,
 ) {
-    val state by viewModel.state.collectAsState()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var muestraPerfil by rememberSaveable { mutableStateOf(false) }
-    if (muestraPerfil) {
-        BackHandler { muestraPerfil = false }
-        PantallaPerfil("Agente de demostración", null, demostracion = true,
-            modificador = Modifier.fillMaxSize().safeDrawingPadding(), cerrar = { muestraPerfil = false },
-            cargarMes = { asistenciaDeDemostracion(it) }, cargarLicencias = { licenciasDeDemostracion(it) })
-        return
-    }
+    val estado by viewModel.state.collectAsState()
+    var herramienta by rememberSaveable { mutableStateOf<HerramientaDePrueba?>(null) }
+    BackHandler(enabled = herramienta != null) { herramienta = null }
     Box(Modifier.fillMaxSize()) {
         MunicipalBackdrop(Modifier.matchParentSize())
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            bottomBar = {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SectionBar(selected = tab, onSelect = {
-                        if (tab == 1 && it != tab) viewModel.cancelarMarcacion()
-                        tab = it
-                    })
+        val pantalla = Modifier.fillMaxSize().safeDrawingPadding()
+        if (herramienta == null) {
+            NavegacionAgente(pantalla, inicio = { modificador ->
+                Column(modificador) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+                        AtajoDePrueba(onClick = {
+                            viewModel.cancelarMarcacion()
+                            herramienta = HerramientaDePrueba.KIOSCO
+                        }) { Icon(painterResource(R.drawable.ic_beacon), "Kiosco", modifier = Modifier.size(19.dp)) }
+                        AtajoDePrueba(onClick = {
+                            viewModel.cancelarMarcacion()
+                            herramienta = HerramientaDePrueba.LABORATORIO
+                        }) { Icon(Icons.Outlined.Science, "Laboratorio", modifier = Modifier.size(19.dp)) }
+                    }
+                    CheckInScreen(estado, viewModel, onRequestPermissions, onOpenLocationSettings, Modifier.weight(1f).fillMaxWidth())
                 }
-            },
-        ) { padding ->
-            TransicionDePantalla(tab, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                when (tab) {
-                    0 -> KioskScreen(state, viewModel, onRequestPermissions, onOpenBluetoothSettings, Modifier.fillMaxSize())
-                    1 -> CheckInScreen(state, viewModel, onRequestPermissions, onOpenLocationSettings, Modifier.fillMaxSize())
-                    else -> Box(
-                        Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
-                        Column(
-                            Modifier
-                                .widthIn(max = 760.dp)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .padding(16.dp),
-                        ) {
-                            TextButton(onClick = { muestraPerfil = true }) { Text("Ver perfil de demostración") }
-                            LabDesk(state, viewModel, onRequestPermissions, onExport, onOpenBluetoothSettings, onOpenLocationSettings)
+            }, perfil = { modificador ->
+                PantallaPerfil("Juan Perez", null, demostracion = true, modificador = modificador,
+                    cargarMes = { asistenciaDeDemostracion(it) }, cargarLicencias = { licenciasDeDemostracion(it) })
+            }, alAbrirPerfil = viewModel::cancelarMarcacion)
+        } else {
+            Column(pantalla) {
+                AtajoDePrueba(onClick = { herramienta = null }) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver a Marcar", modifier = Modifier.size(19.dp))
+                }
+                val espacio = Modifier.weight(1f).fillMaxWidth()
+                if (herramienta == HerramientaDePrueba.KIOSCO) {
+                    KioskScreen(estado, viewModel, onRequestPermissions, onOpenBluetoothSettings, espacio)
+                } else {
+                    Box(espacio, contentAlignment = Alignment.TopCenter) {
+                        Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                            LabDesk(estado, viewModel, onRequestPermissions, onExport, onOpenBluetoothSettings, onOpenLocationSettings)
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AtajoDePrueba(onClick: () -> Unit, icono: @Composable () -> Unit) {
+    IconButton(onClick = onClick) {
+        Box(Modifier.size(36.dp).background(MunicipalColors.surface, CircleShape), contentAlignment = Alignment.Center) {
+            icono()
         }
     }
 }

@@ -4,6 +4,8 @@ import dev.municipal.blelab.core.ProductionEvidence
 import java.io.IOException
 import java.util.Locale
 import java.util.UUID
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 internal data class SolicitudAsistencia(
     val ruta: String,
@@ -48,6 +50,8 @@ internal data class IdentidadInstalacion(
     val identificadorDispositivo: String,
     val identificadorClaveLocal: String,
 )
+
+internal class PerfilSesion(val nombre: String?, val foto: ByteArray?)
 
 internal class CredencialesInstalacion(
     val identidad: IdentidadInstalacion,
@@ -158,7 +162,8 @@ internal class SesionAsignada(
         }
     }
 
-    @Synchronized fun nombreDelAgente(): String? {
+    @OptIn(ExperimentalEncodingApi::class)
+    @Synchronized fun perfilDelAgente(): PerfilSesion? {
         val sesion = leer().sesion ?: return null
         val acceso = token(false) ?: return null
         val datos = solicitar(SolicitudAsistencia("/v1/me", cabeceras + ("Authorization" to "Bearer $acceso"))).exigir(200)
@@ -167,7 +172,11 @@ internal class SesionAsignada(
         if (legajo != sesion.identidad.legajo || dispositivo != sesion.identidad.identificadorDispositivo) {
             throw ErrorAsistencia("respuesta_invalida")
         }
-        return (datos["nombre"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+        val nombre = (datos["nombre"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+        val textoFoto = (datos["foto_jpeg"] as? String)?.takeIf { it.length <= 13_656 }
+        val foto = textoFoto?.let { runCatching { Base64.decode(it) }.getOrNull() }
+            ?.takeIf { it.size in 4..10_240 && it[0] == 0xff.toByte() && it[1] == 0xd8.toByte() && it[2] == 0xff.toByte() }
+        return PerfilSesion(nombre, foto)
     }
 
     fun asistenciaDelAgente(identidad: IdentidadInstalacion, mes: MesPerfil): List<AsistenciaDiaria> =

@@ -1,5 +1,7 @@
 package dev.municipal.blelab.ui
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,17 +16,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +48,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -52,9 +63,11 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.municipal.blelab.production.AsistenciaDiaria
+import dev.municipal.blelab.R
 import dev.municipal.blelab.production.DiaPerfil
 import dev.municipal.blelab.production.EstadoAsistencia
 import dev.municipal.blelab.production.MesPerfil
@@ -68,7 +81,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun PantallaPerfil(
     nombre: String?, legajo: String?, demostracion: Boolean, modificador: Modifier = Modifier,
-    cerrar: (() -> Unit)? = null, cargarMes: suspend (MesPerfil) -> List<AsistenciaDiaria>,
+    foto: ByteArray? = null, cargarMes: suspend (MesPerfil) -> List<AsistenciaDiaria>,
     cargarLicencias: suspend (Int) -> List<SolicitudLicencia>,
 ) {
     var hoy by remember { mutableStateOf(fechaMunicipal()) }
@@ -76,18 +89,37 @@ internal fun PantallaPerfil(
     val anio = hoy.take(4).toInt()
     val mesActual = hoy.substring(5, 7).toInt()
     ColumnaMunicipal(modificador, ancho = 660) {
-        if (cerrar != null) TextButton(onClick = cerrar) { Text("Volver al laboratorio") }
         Text("Perfil", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
-        if (demostracion) AvisoDeInterfaz("Datos de demostración", Modifier.fillMaxWidth())
-        if (nombre != null || legajo != null) {
-            MunicipalGlass(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (nombre != null) Text(nombre, style = MaterialTheme.typography.titleLarge)
-                    if (legajo != null) Text("Legajo $legajo", color = MunicipalColors.muted)
-                }
-            }
+        Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            RetratoPerfil(nombre, foto, demostracion)
+            if (nombre != null) Text(nombre, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            if (legajo != null) Text("Legajo $legajo", color = MunicipalColors.muted)
+            if (demostracion) Text("Datos de demostración", color = MunicipalColors.muted, style = MaterialTheme.typography.labelLarge)
         }
         key(anio) { PerfilDelAnio(anio, mesActual, hoy, cargarMes, cargarLicencias) }
+    }
+}
+
+@Composable
+private fun RetratoPerfil(nombre: String?, foto: ByteArray?, demostracion: Boolean) {
+    val retrato = remember(foto) {
+        foto?.let { bytes ->
+            val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, limites)
+            if (limites.outWidth in 1..256 && limites.outHeight in 1..256) {
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            } else null
+        }
+    }
+    val marco = Modifier.size(84.dp).clip(CircleShape).background(MunicipalColors.surface)
+    val descripcion = nombre?.let { "Foto de $it" } ?: "Foto del empleado"
+    when {
+        demostracion -> Image(painterResource(R.drawable.retrato_juan_perez), descripcion, marco, contentScale = ContentScale.Crop)
+        retrato != null -> Image(retrato, descripcion, marco, contentScale = ContentScale.Crop)
+        else -> Box(marco, contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Person, contentDescription = null, tint = MunicipalColors.muted, modifier = Modifier.size(34.dp))
+        }
     }
 }
 
@@ -110,6 +142,7 @@ private fun PerfilDelAnio(
     val mes = MesPerfil(anio, paginas.currentPage + 1)
     val mesEstable = MesPerfil(anio, paginas.settledPage + 1)
     val corrutinas = rememberCoroutineScope()
+    val reducirMovimiento = LocalReduceMotion.current
     val asistencia = remember { mutableStateMapOf<MesPerfil, ConsultaPerfil<List<AsistenciaDiaria>>>() }
     var licencias by remember { mutableStateOf(ConsultaPerfil<List<SolicitudLicencia>>()) }
     var reintentarMes by remember { mutableIntStateOf(0) }
@@ -129,22 +162,26 @@ private fun PerfilDelAnio(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             EncabezadoPerfil("Asistencia")
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(enabled = mes.desplazar(-1) != null, onClick = {
-                    corrutinas.launch { paginas.scrollToPage(mes.numero - 2) }
-                }) { Text("Anterior") }
+                IconButton(enabled = mes.desplazar(-1) != null, onClick = {
+                    corrutinas.launch {
+                        if (reducirMovimiento) paginas.scrollToPage(mes.numero - 2) else paginas.animateScrollToPage(mes.numero - 2)
+                    }
+                }) { Icon(Icons.Outlined.ChevronLeft, "Mes anterior") }
                 Text(mes.titulo, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                TextButton(enabled = mes.desplazar(1) != null, onClick = {
-                    corrutinas.launch { paginas.scrollToPage(mes.numero) }
-                }) { Text("Siguiente") }
+                IconButton(enabled = mes.desplazar(1) != null, onClick = {
+                    corrutinas.launch {
+                        if (reducirMovimiento) paginas.scrollToPage(mes.numero) else paginas.animateScrollToPage(mes.numero)
+                    }
+                }) { Icon(Icons.Outlined.ChevronRight, "Mes siguiente") }
             }
+            EstadoDeConsulta(asistencia[mesEstable] ?: ConsultaPerfil<List<AsistenciaDiaria>>(), "asistencia") { reintentarMes++ }
             HorizontalPager(state = paginas, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { pagina ->
                 val visible = MesPerfil(anio, pagina + 1)
                 val registros = asistencia[visible]?.datos.orEmpty()
                 CalendarioPerfil(calendarioDeMes(visible, hoy, registros, licencias.datos.orEmpty()), hoy) { fechaElegida = it.fecha }
             }
             LeyendaPerfil()
-            EstadoDeConsulta(asistencia[mesEstable] ?: ConsultaPerfil<List<AsistenciaDiaria>>(), "asistencia") { reintentarMes++ }
         }
     }
     TarjetaLicencias(licencias) { reintentarLicencias++ }
@@ -170,7 +207,7 @@ private fun PerfilDelAnio(
 private fun CalendarioPerfil(semanas: List<List<DiaPerfil?>>, hoy: String, elegir: (DiaPerfil) -> Unit) {
     val nombres = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth < (24 + semanas.size * 48).dp || LocalDensity.current.fontScale >= 1.5f) {
+        if (maxWidth < 266.dp || LocalDensity.current.fontScale >= 1.5f) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 semanas.flatten().filterNotNull().forEach { dia ->
                     TextButton(onClick = { elegir(dia) }, modifier = Modifier.fillMaxWidth()) {
@@ -179,12 +216,16 @@ private fun CalendarioPerfil(semanas: List<List<DiaPerfil?>>, hoy: String, elegi
                 }
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                for ((posicion, nombre) in nombres.withIndex()) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(nombre, Modifier.width(26.dp), color = MunicipalColors.muted, style = MaterialTheme.typography.labelSmall)
-                        semanas.forEach { semana ->
-                            val dia = semana[posicion]
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.fillMaxWidth()) {
+                    nombres.forEach { nombre ->
+                        Text(nombre, Modifier.weight(1f).padding(bottom = 6.dp), color = MunicipalColors.muted,
+                            style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    }
+                }
+                semanas.forEach { semana ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        semana.forEach { dia ->
                             val celda = Modifier.weight(1f).heightIn(min = 48.dp)
                             if (dia == null) Box(celda)
                             else CeldaPerfil(dia, dia.fecha == hoy, celda) { elegir(dia) }
@@ -198,13 +239,12 @@ private fun CalendarioPerfil(semanas: List<List<DiaPerfil?>>, hoy: String, elegi
 
 @Composable
 private fun CeldaPerfil(dia: DiaPerfil, hoy: Boolean, modificador: Modifier, elegir: () -> Unit) {
-    val forma = RoundedCornerShape(8.dp)
-    val color = dia.estado?.let(::colorAsistencia) ?: MunicipalColors.muted
-    val borde = if (hoy) MunicipalColors.sky else color.copy(alpha = if (dia.finDeSemana || dia.estado != null) 0.65f else 0.21f)
+    val fondo = dia.estado?.let { colorAsistencia(it).copy(alpha = if (it == EstadoAsistencia.TARDANZA) 0.86f else 0.68f) }
+        ?: MunicipalColors.muted.copy(alpha = if (dia.finDeSemana) 0.18f else 0.08f)
+    val tinta = if (dia.estado == EstadoAsistencia.TARDANZA) MunicipalColors.surface else MunicipalColors.ink
     val indicios = listOfNotNull(dia.estado?.simbolo, "F".takeIf { dia.feriado != null }, "L".takeIf { dia.licencias.isNotEmpty() })
-    Column(
-        modificador.clip(forma).background(color.copy(alpha = if (dia.estado != null) 0.22f else 0.04f))
-            .border(if (hoy) 2.dp else 1.dp, borde, forma)
+    Box(
+        modificador
             .clickable(role = Role.Button, onClick = elegir)
             .clearAndSetSemantics {
                 contentDescription = describirDia(dia)
@@ -214,10 +254,16 @@ private fun CeldaPerfil(dia: DiaPerfil, hoy: Boolean, modificador: Modifier, ele
                     true
                 }
             },
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Text(dia.numero.toString(), style = MaterialTheme.typography.labelLarge, color = MunicipalColors.ink)
-        if (indicios.isNotEmpty()) Text(indicios.joinToString(" "), style = MaterialTheme.typography.labelSmall, color = MunicipalColors.ink)
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(34.dp).background(fondo, CircleShape)
+            .then(if (hoy) Modifier.border(2.dp, colorSrgb(PaletaOscura.acento), CircleShape) else Modifier),
+            contentAlignment = Alignment.Center) {
+            Text(dia.numero.toString(), style = MaterialTheme.typography.labelLarge, color = tinta)
+        }
+        if (indicios.isNotEmpty()) {
+            Text(indicios.joinToString(" "), Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 11.sp), color = MunicipalColors.muted)
+        }
     }
 }
 

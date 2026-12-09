@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -88,13 +89,32 @@ class VerificacionMarcaciones : Instrumentation() {
         val actividad = startActivitySync(Intent(targetContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
         if (!BuildConfig.INTEGRACION_ASISTENCIA) {
+            esperar("Marcar asistencia")
+            val pantalla = targetContext.resources.displayMetrics
+            for (herramienta in listOf("Kiosco", "Laboratorio")) {
+                val acceso = limites(herramienta)
+                check(acceso.centerX() > pantalla.widthPixels / 2 && acceso.centerY() < pantalla.heightPixels / 3)
+            }
+            guardarCaptura("marcar-redisenado")
+            tocar("Kiosco")
+            esperar("Kiosco de asistencia")
+            tocar("Volver a Marcar")
             tocar("Laboratorio")
-            tocar("Ver perfil de demostración")
+            esperar("Volver a Marcar")
+            tocar("Volver a Marcar")
+            tocar("Perfil")
             esperar("Datos de demostración")
+            esperar("Juan Perez")
+            esperar("Foto de Juan Perez")
             esperar("Asistencia")
-            guardarCaptura("perfil-demo")
-            tocar("Volver al laboratorio")
-            esperar("Ver perfil de demostración")
+            val lunes = limites("Lun")
+            val domingo = limites("Dom")
+            check(lunes.width() > 0 && domingo.width() > 0 && lunes.top < domingo.bottom && domingo.top < lunes.bottom && lunes.right < domingo.left) {
+                "Los días de la semana quedaron en posiciones inesperadas: $lunes y $domingo"
+            }
+            guardarCaptura("calendario-redisenado")
+            tocar("Marcar")
+            esperar("Marcar asistencia")
         }
 
         val hoy = fechaMunicipal()
@@ -103,8 +123,8 @@ class VerificacionMarcaciones : Instrumentation() {
         val licencia = SolicitudLicencia("1", "Licencia anual", fecha, fecha, EstadoLicencia.APROBADA)
         var consultas = 0
         montar(actividad) {
-            NavegacionAgente(Modifier.fillMaxSize().safeDrawingPadding(), inicio = { Text("Inicio del agente", it) }, perfil = {
-                PantallaPerfil("Nahuel", "0260", demostracion = false, modificador = it, cargarMes = { seleccionado ->
+            NavegacionAgente(Modifier.fillMaxSize().safeDrawingPadding(), inicio = { Text("Pantalla de marcación", it) }, perfil = {
+                PantallaPerfil("Juan Perez", "0260", demostracion = false, modificador = it, cargarMes = { seleccionado ->
                     if (++consultas == 1) throw IOException()
                     if (seleccionado == mes) listOf(AsistenciaDiaria(fecha, EstadoAsistencia.TARDANZA, "Feriado de prueba", "08:13"))
                     else emptyList()
@@ -117,13 +137,15 @@ class VerificacionMarcaciones : Instrumentation() {
         desplazarPerfil()
         esperar("Licencia anual")
         esperar("Aprobada")
-        tocar("Reintentar asistencia")
         desplazarPerfil(haciaAbajo = false)
+        tocar("Reintentar asistencia")
+        esperar(fechaLegible(fecha) + ". Tardanza")
         esperar(mes.titulo)
         val vecino = mes.desplazar(-1) ?: checkNotNull(mes.desplazar(1))
-        tocar(if (vecino.numero < mes.numero) "Anterior" else "Siguiente")
+        tocar(if (vecino.numero < mes.numero) "Mes anterior" else "Mes siguiente")
         esperar(vecino.titulo)
-        tocar(if (vecino.numero < mes.numero) "Siguiente" else "Anterior")
+        esperar(fechaLegible(vecino.fecha(1)))
+        tocar(if (vecino.numero < mes.numero) "Mes siguiente" else "Mes anterior")
         esperar(mes.titulo)
         tocar(fechaLegible(fecha))
         esperar("Tardanza")
@@ -132,10 +154,12 @@ class VerificacionMarcaciones : Instrumentation() {
         esperar("Entrada 08:13")
         guardarCaptura("perfil-detalle")
         tocar("Cerrar")
-        tocar("Inicio")
-        esperar("Inicio del agente")
+        tocar("Marcar")
+        esperar("Pantalla de marcación")
         runOnMainSync { actividad.finish() }
     }
+
+    private fun limites(texto: String): Rect = Rect().also { esperar(texto).getBoundsInScreen(it) }
 
     private fun desplazarPerfil(haciaAbajo: Boolean = true) {
         val pantalla = targetContext.resources.displayMetrics
@@ -180,8 +204,8 @@ class VerificacionMarcaciones : Instrumentation() {
                 check(servicio.synchronize().associate { it.id to it.fechaCaptura } ==
                     mapOf(reciente.id to ahora, anterior.id to ahora - 8 * 86_400_000L))
             }
-            montar(actividad) { ProductionAttendanceScreen(servicio, Modifier.fillMaxSize().safeDrawingPadding(), nombre = "Nahuel") }
-            esperar("Te damos la bienvenida, Nahuel")
+            montar(actividad) { ProductionAttendanceScreen(servicio, Modifier.fillMaxSize().safeDrawingPadding(), nombre = "Juan Perez") }
+            esperar("Te damos la bienvenida, Juan Perez")
             esperar("Marcaciones recientes")
             esperar(fechaVisible(ahora))
             check(buscar(fechaVisible(ahora - 8 * 86_400_000L)) == null)
@@ -251,8 +275,13 @@ class VerificacionMarcaciones : Instrumentation() {
     }
 
     private fun tocar(texto: String) {
-        val control = generateSequence(esperar(texto)) { it.parent }.first { it.isClickable }
-        check(control.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "No se pudo tocar «$texto»" }
+        val control = esperar(texto)
+        val pulsable = generateSequence(control) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+        if (pulsable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+        val area = Rect().also(control::getBoundsInScreen)
+        check(control.isVisibleToUser && !area.isEmpty) { "No se pudo tocar «$texto»" }
+        ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand("input tap ${area.centerX()} ${area.centerY()}"))
+            .use { it.readBytes() }
     }
 
     private fun guardarCaptura(nombre: String) {

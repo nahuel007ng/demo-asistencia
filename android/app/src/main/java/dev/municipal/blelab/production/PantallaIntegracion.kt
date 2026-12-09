@@ -114,7 +114,7 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
     var confirmarReintento by remember { mutableStateOf(false) }
     val corrutinas = rememberCoroutineScope()
     val identidad = estado?.sesion?.identidad
-    var nombre by remember(identidad) { mutableStateOf<String?>(null) }
+    var perfil by remember(identidad) { mutableStateOf<PerfilSesion?>(null) }
     val ciclo = LocalLifecycleOwner.current.lifecycle
     suspend fun leerEstado() {
         try {
@@ -132,11 +132,11 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
     LaunchedEffect(identidad, ciclo) {
         if (identidad != null) ciclo.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
-                nombre = withContext(Dispatchers.IO) { integracion.sesion.nombreDelAgente() }
+                perfil = withContext(Dispatchers.IO) { integracion.sesion.perfilDelAgente() }
             } catch (cancelacion: CancellationException) {
                 throw cancelacion
             } catch (_: Exception) {
-                nombre = null
+                perfil = null
             }
             while (true) {
                 leerEstado()
@@ -152,9 +152,9 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
         TransicionDePantalla(RutaInicial.FICHADA) {
             key(identidad) {
                 NavegacionAgente(modificador, inicio = {
-                    ProductionAttendanceScreen(servicio, it, nombre, avisoSesion)
+                    ProductionAttendanceScreen(servicio, it, perfil?.nombre, avisoSesion)
                 }, perfil = {
-                    PantallaPerfil(nombre, identidad.legajo, demostracion = false, modificador = it,
+                    PantallaPerfil(perfil?.nombre, identidad.legajo, demostracion = false, modificador = it, foto = perfil?.foto,
                         cargarMes = { mes -> withContext(Dispatchers.IO) { integracion.sesion.asistenciaDelAgente(identidad, mes) } },
                         cargarLicencias = { withContext(Dispatchers.IO) { integracion.sesion.licenciasDelAgente(identidad) } })
                 })

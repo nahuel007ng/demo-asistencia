@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 @Composable
 internal fun NavegacionAgente(
     modificador: Modifier, inicio: @Composable (Modifier) -> Unit, perfil: @Composable (Modifier) -> Unit,
+    alAbrirPerfil: () -> Unit = {},
 ) {
     var muestraPerfil by rememberSaveable { mutableStateOf(false) }
     val estadoPantallas = rememberSaveableStateHolder()
@@ -33,8 +34,11 @@ internal fun NavegacionAgente(
         }
         NavigationBar {
             NavigationBarItem(selected = !muestraPerfil, onClick = { muestraPerfil = false },
-                icon = { Icon(Icons.Outlined.Home, contentDescription = null) }, label = { Text("Inicio") })
-            NavigationBarItem(selected = muestraPerfil, onClick = { muestraPerfil = true },
+                icon = { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null) }, label = { Text("Marcar") })
+            NavigationBarItem(selected = muestraPerfil, onClick = {
+                if (!muestraPerfil) alAbrirPerfil()
+                muestraPerfil = true
+            },
                 icon = { Icon(Icons.Outlined.Person, contentDescription = null) }, label = { Text("Perfil") })
         }
     }

@@ -39,14 +39,17 @@ class SesionAsignadaTest {
     @Test fun elNombreSeLeeSoloDelPerfilDeLaInstalacion() {
         val sesion = sesion()
         sesion.enrolar("0001", "codigo-prueba")
-        perfil = mapOf("legajo" to "0001", "device_id" to dispositivo, "nombre" to "  Nahuel ")
-        assertEquals("Nahuel", sesion.nombreDelAgente())
-        perfil = perfil + ("nombre" to "  ")
-        assertNull(sesion.nombreDelAgente())
+        perfil = mapOf("legajo" to "0001", "device_id" to dispositivo, "nombre" to "  Juan Perez ", "foto_jpeg" to "/9j/2Q==")
+        val agente = checkNotNull(sesion.perfilDelAgente())
+        assertEquals("Juan Perez", agente.nombre)
+        assertArrayEquals(byteArrayOf(-1, -40, -1, -39), agente.foto)
+        perfil = perfil + mapOf("nombre" to "  ", "foto_jpeg" to "AAECAw==")
+        assertNull(sesion.perfilDelAgente()?.nombre)
+        assertNull(sesion.perfilDelAgente()?.foto)
         perfil = perfil + ("nombre" to 42)
-        assertNull(sesion.nombreDelAgente())
+        assertNull(sesion.perfilDelAgente()?.nombre)
         perfil = perfil + ("legajo" to "9999")
-        assertTrue(runCatching { sesion.nombreDelAgente() }.exceptionOrNull() is ErrorAsistencia)
+        assertTrue(runCatching { sesion.perfilDelAgente() }.exceptionOrNull() is ErrorAsistencia)
     }
 
     @Test fun elAltaFirmaElNonceYConservaLaClaveLocal() {

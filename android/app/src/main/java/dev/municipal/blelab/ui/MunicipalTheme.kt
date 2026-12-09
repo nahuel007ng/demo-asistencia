@@ -5,7 +5,6 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -26,16 +25,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
@@ -52,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -62,15 +55,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -319,72 +309,5 @@ fun CountdownRing(
             )
         }
         Text(caption, style = MaterialTheme.typography.bodyMedium, color = MunicipalColors.muted)
-    }
-}
-
-@Composable
-fun SectionBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val labels = listOf("Kiosco", "Marcar", "Laboratorio")
-    val reduceMotion = LocalReduceMotion.current
-    val density = LocalDensity.current
-    val textMeasurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelLarge
-    BoxWithConstraints(modifier.widthIn(max = 460.dp).fillMaxWidth()) {
-        val tabWidth = (maxWidth - 8.dp) / labels.size - 8.dp
-        val labelWidth = textMeasurer.measure(
-            labels.last(),
-            style = labelStyle.copy(fontWeight = FontWeight.Bold),
-            maxLines = 1,
-            softWrap = false,
-        ).size.width
-        val fit = with(density) { (tabWidth.toPx() / labelWidth).coerceIn(0.4f, 1f) }
-        val fittedStyle = with(density) {
-            labelStyle.copy(
-                fontSize = (labelStyle.fontSize.toPx() * fit).toSp(),
-                lineHeight = (labelStyle.lineHeight.toPx() * fit).toSp(),
-            )
-        }
-        MunicipalGlass(Modifier.fillMaxWidth(), RoundedCornerShape(28.dp)) {
-            Row(Modifier.fillMaxWidth().padding(4.dp).selectableGroup()) {
-                labels.forEachIndexed { index, label ->
-                    val isSelected = index == selected
-                    val selection by animateColorAsState(
-                        if (isSelected) MunicipalColors.sky else MunicipalColors.surface,
-                        tween(duracionTransicion(reduceMotion)),
-                        label = "section",
-                    )
-                    val tint by animateColorAsState(
-                        if (isSelected) MunicipalColors.surface else MunicipalColors.muted,
-                        tween(duracionTransicion(reduceMotion)), label = "texto de sección",
-                    )
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(selection)
-                            .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(index) })
-                            .padding(horizontal = 2.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        if (index == 2) {
-                            Icon(Icons.Outlined.Science, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-                        } else {
-                            val icon = if (index == 0) R.drawable.ic_beacon else R.drawable.ic_qr_mark
-                            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-                        }
-                        Text(
-                            label,
-                            color = tint,
-                            style = fittedStyle,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
     }
 }
