@@ -230,11 +230,19 @@ fun MunicipalPage(
 fun MunicipalGlass(
     modifier: Modifier = Modifier,
     shape: RoundedCornerShape = RoundedCornerShape(24.dp),
+    refractarFondo: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    FondoCristal(modifier, fondo = { lienzo ->
-        Box(lienzo.background(MunicipalColors.surface, shape).border(1.dp, MunicipalColors.sky.copy(alpha = 0.25f), shape))
-    }, contenido = content)
+    if (refractarFondo) {
+        FondoCristal(modifier, fondo = { lienzo ->
+            Box(lienzo.background(MunicipalColors.surface, shape).border(1.dp, MunicipalColors.sky.copy(alpha = 0.25f), shape))
+        }, contenido = content)
+    } else {
+        Box(
+            modifier.background(MunicipalColors.surface, shape).border(1.dp, MunicipalColors.sky.copy(alpha = 0.25f), shape),
+            content = content,
+        )
+    }
 }
 
 @Composable

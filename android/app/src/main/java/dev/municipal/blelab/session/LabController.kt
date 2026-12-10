@@ -55,6 +55,7 @@ class LabController(
     private val device = deviceSnapshot(context)
     private var store: EventStore? = null
     private var stats = RunningStats()
+    private var resumenActual = stats.summary()
     private val recent = ArrayDeque<SessionEvent>()
     private var advertiser: LabAdvertiser? = null
     private var scanner: LabScanner? = null
@@ -93,7 +94,7 @@ class LabController(
             stopEmitterRadio(log = true)
             stopReceiverRadio(log = true)
             uiState.update { it.copy(emitterDesired = false, receiverDesired = false) }
-            store?.writeSummary(stats.summary())
+            store?.writeSummary(resumenActual)
             store?.close()
             store = null
             try {
@@ -254,8 +255,8 @@ class LabController(
     private fun exportOnThread(): List<File> {
         val directory = uiState.value.sessionDirectory?.let(::File) ?: return emptyList()
         if (!directory.isDirectory) return emptyList()
-        store?.writeSummary(stats.summary())
-        val json = writeExportJson(directory, stats.summary())
+        store?.writeSummary(resumenActual)
+        val json = writeExportJson(directory, resumenActual)
         val csv = File(directory, "events.csv")
         return listOf(csv, json).filter { it.isFile }
     }
@@ -615,26 +616,37 @@ class LabController(
             tickCapture()
             tickPermissions()
             summaryTick++
-            if (summaryTick % 25 == 0) store?.writeSummary(stats.summary())
+            if (summaryTick % 25 == 0) store?.writeSummary(resumenActual)
             scheduleTick()
         }, 200)
     }
 
     private fun refreshClock() {
-        val period = if (uiState.value.emitterDesired) uiState.value.emitter.periodSeconds else uiState.value.receiver.periodSeconds
+        val actual = uiState.value
+        val period = if (actual.emitterDesired) actual.emitter.periodSeconds else actual.receiver.periodSeconds
         val now = System.currentTimeMillis() / 1000
-        val id = IdentifierSchedule.ofEpoch(now, period)
-        uiState.update {
-            it.copy(
-                secondsRemaining = IdentifierSchedule.secondsRemaining(now, period),
-                clockCode = id.identifier,
-                summary = stats.summary(),
-                capturePhase = capture?.phase?.wire() ?: "idle",
-                captureAttempt = capture?.attempt ?: 0,
-                captureRepeats = capture?.repeats ?: 0,
-            )
+        val segundos = IdentifierSchedule.secondsRemaining(now, period)
+        val codigo = IdentifierSchedule.ofEpoch(now, period).identifier
+        val faseCaptura = capture?.phase?.wire() ?: "idle"
+        val intentoCaptura = capture?.attempt ?: 0
+        val repeticionesCaptura = capture?.repeats ?: 0
+        if (actual.secondsRemaining != segundos ||
+            actual.clockCode != codigo ||
+            actual.capturePhase != faseCaptura ||
+            actual.captureAttempt != intentoCaptura ||
+            actual.captureRepeats != repeticionesCaptura
+        ) {
+            uiState.update {
+                it.copy(
+                    secondsRemaining = segundos,
+                    clockCode = codigo,
+                    capturePhase = faseCaptura,
+                    captureAttempt = intentoCaptura,
+                    captureRepeats = repeticionesCaptura,
+                )
+            }
         }
-        noteKioskFrame(now, log = uiState.value.emitterDesired)
+        noteKioskFrame(now, log = actual.emitterDesired)
         tickCheckIn()
     }
 
@@ -688,7 +700,7 @@ class LabController(
             errorCode = if (success) null else reason,
             errorMessage = "intento $attempt",
         )
-        store?.writeSummary(stats.summary())
+        store?.writeSummary(resumenActual)
     }
 
     private fun ensureStore(role: String) {
@@ -722,9 +734,10 @@ class LabController(
     }
 
     private fun openStore(role: String) {
-        store?.writeSummary(stats.summary())
+        store?.writeSummary(resumenActual)
         store?.close()
         stats = RunningStats()
+        resumenActual = stats.summary()
         recent.clear()
         loggedPacketPeriod = null
         loggedVersions.clear()
@@ -733,12 +746,12 @@ class LabController(
         val directory = File(sessionsRoot(), "$stamp-$role")
         store = EventStore(directory)
         uiState.update {
-            it.copy(sessionDirectory = directory.absolutePath, summary = stats.summary(), recentEvents = emptyList())
+            it.copy(sessionDirectory = directory.absolutePath, summary = resumenActual, recentEvents = emptyList())
         }
     }
 
     private fun finishStore() {
-        store?.writeSummary(stats.summary())
+        store?.writeSummary(resumenActual)
         store?.close()
         store = null
     }
@@ -946,10 +959,11 @@ class LabController(
             errorMessage = errorMessage,
         )
         stats.absorb(event)
+        resumenActual = stats.summary()
         store?.append(event)
         recent.addLast(event)
         while (recent.size > 120) recent.removeFirst()
-        uiState.update { it.copy(recentEvents = recent.toList(), summary = stats.summary()) }
+        uiState.update { it.copy(recentEvents = recent.toList(), summary = resumenActual) }
     }
 
     private fun refreshCapabilities(caps: BleCapabilities = probeCapabilities(context)) {
@@ -957,7 +971,7 @@ class LabController(
     }
 
     private fun publish(status: String) {
-        uiState.update { it.copy(status = status, summary = stats.summary(), recentEvents = recent.toList()) }
+        uiState.update { it.copy(status = status, summary = resumenActual, recentEvents = recent.toList()) }
         onStatus(status)
     }
 

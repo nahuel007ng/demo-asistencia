@@ -350,7 +350,7 @@ private fun FormularioIntegracion(titulo: String, modificador: Modifier, aviso: 
     ColumnaMunicipal(modificador, ancho = 460) {
         Text(titulo, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         if (aviso != null) AvisoDeInterfaz(aviso, Modifier.fillMaxWidth())
-        MunicipalGlass(Modifier.fillMaxWidth()) {
+        MunicipalGlass(Modifier.fillMaxWidth(), refractarFondo = true) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { contenido() }
         }
     }

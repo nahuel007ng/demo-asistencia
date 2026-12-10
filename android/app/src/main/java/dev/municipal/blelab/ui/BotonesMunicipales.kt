@@ -1,12 +1,12 @@
 package dev.municipal.blelab.ui
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 @Composable
 fun MunicipalAction(
@@ -58,15 +60,30 @@ internal fun BotonCristal(
     contenido: @Composable () -> Unit,
 ) {
     val interacciones = remember { MutableInteractionSource() }
-    val pulsado by interacciones.collectIsPressedAsState()
     val enfocado by interacciones.collectIsFocusedAsState()
     val reducirMovimiento = LocalReduceMotion.current
     val fondo = LocalFondoOptico.current
-    val presion by animateFloatAsState(
-        targetValue = if (pulsado && habilitado) 1f else 0f,
-        animationSpec = tween(if (reducirMovimiento) 0 else if (pulsado) 90 else 150),
-        label = "Presión del botón",
-    )
+    val presion = remember { Animatable(0f) }
+
+    LaunchedEffect(interacciones, habilitado, reducirMovimiento) {
+        if (!habilitado) {
+            presion.snapTo(0f)
+            return@LaunchedEffect
+        }
+        interacciones.interactions.collect { interaccion ->
+            when (interaccion) {
+                is PressInteraction.Press -> launch {
+                    val duracion = if (reducirMovimiento) 0 else 90
+                    if (duracion == 0) presion.snapTo(1f) else presion.animateTo(1f, tween(duracion))
+                }
+                is PressInteraction.Release, is PressInteraction.Cancel -> launch {
+                    val duracion = if (reducirMovimiento) 0 else 150
+                    if (duracion == 0) presion.snapTo(0f) else presion.animateTo(0f, tween(duracion))
+                }
+            }
+        }
+    }
+
     val reflejo = when {
         !habilitado -> 0.025f
         secundario -> 0.046f
@@ -82,7 +99,7 @@ internal fun BotonCristal(
     ) {
         Box(
             Modifier.graphicsLayer {
-                val relieve = relieveBoton(presion, reducirMovimiento)
+                val relieve = relieveBoton(presion.value, reducirMovimiento)
                 shape = CircleShape
                 clip = true
                 scaleX = relieve.escala

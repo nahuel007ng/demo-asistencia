@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,6 +31,10 @@ import androidx.compose.ui.unit.dp
 import dev.municipal.blelab.R
 import dev.municipal.blelab.production.asistenciaDeDemostracion
 import dev.municipal.blelab.production.licenciasDeDemostracion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 private enum class HerramientaDePrueba { KIOSCO, LABORATORIO }
 
@@ -41,13 +46,21 @@ fun LabApp(
     onOpenBluetoothSettings: () -> Unit,
     onOpenLocationSettings: () -> Unit,
 ) {
-    val estado by viewModel.state.collectAsState()
     var herramienta by rememberSaveable { mutableStateOf<HerramientaDePrueba?>(null) }
     BackHandler(enabled = herramienta != null) { herramienta = null }
     Box(Modifier.fillMaxSize()) {
         val pantalla = Modifier.fillMaxSize().safeDrawingPadding()
         if (herramienta == null) {
             NavegacionAgente(pantalla, inicio = { modificador ->
+                val estadoMarcacion by remember(viewModel) {
+                    viewModel.state.map {
+                        EstadoMarcacionLab(
+                            checkIn = it.checkIn,
+                            capturaEnCurso = it.capturePhase == "running" || it.capturePhase == "gap",
+                            ubicacionActiva = it.capabilities.locationServiceEnabled,
+                        )
+                    }.distinctUntilChanged()
+                }.collectAsState(EstadoMarcacionLab())
                 Column(modificador) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
                         AtajoDePrueba(onClick = {
@@ -59,13 +72,20 @@ fun LabApp(
                             herramienta = HerramientaDePrueba.LABORATORIO
                         }) { Icon(Icons.Outlined.Science, "Laboratorio", modifier = Modifier.size(19.dp)) }
                     }
-                    CheckInScreen(estado, viewModel, onRequestPermissions, onOpenLocationSettings, Modifier.weight(1f).fillMaxWidth())
+                    CheckInScreen(estadoMarcacion, viewModel, onRequestPermissions, onOpenLocationSettings, Modifier.weight(1f).fillMaxWidth())
                 }
             }, perfil = { modificador ->
-                PantallaPerfil("Juan Perez", null, demostracion = true, modificador = modificador,
-                    cargarMes = { asistenciaDeDemostracion(it) }, cargarLicencias = { licenciasDeDemostracion(it) })
+                PantallaPerfil(
+                    "Juan Perez",
+                    null,
+                    demostracion = true,
+                    modificador = modificador,
+                    cargarMes = { mes -> withContext(Dispatchers.Default) { asistenciaDeDemostracion(mes) } },
+                    cargarLicencias = { anio -> withContext(Dispatchers.Default) { licenciasDeDemostracion(anio) } },
+                )
             }, alAbrirPerfil = viewModel::cancelarMarcacion)
         } else {
+            val estado by viewModel.state.collectAsState()
             Column(pantalla) {
                 AtajoDePrueba(onClick = { herramienta = null }) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver a Marcar", modifier = Modifier.size(19.dp))

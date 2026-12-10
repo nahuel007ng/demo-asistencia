@@ -26,6 +26,7 @@ import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.BitMatrix
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
+import java.util.concurrent.Executors
 
 fun BitMatrix.toQrBitmap(): Bitmap {
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -51,26 +52,31 @@ fun QrCamera(onText: (String) -> Unit, modifier: Modifier = Modifier, onError: (
     val informarError by rememberUpdatedState(onError)
     val previewView = remember(context) {
         PreviewView(context).apply {
-            // A TextureView keeps the preview inside the Compose clip.
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
     AndroidView(modifier = modifier, factory = { previewView })
     DisposableEffect(previewView, lifecycleOwner) {
-        val executor = ContextCompat.getMainExecutor(context)
+        val ejecutorPrincipal = ContextCompat.getMainExecutor(context)
+        val ejecutorAnalisis = Executors.newSingleThreadExecutor()
+        val decodificador = DecodificadorQrReutilizable()
         val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
         val analysis = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
         var boundProvider: ProcessCameraProvider? = null
         var disposed = false
-        analysis.setAnalyzer(executor) { image ->
+        analysis.setAnalyzer(ejecutorAnalisis) { image ->
             val result = try {
-                decodeQr(image)
+                decodificador.decodificar(image)
             } finally {
                 image.close()
             }
-            if (!disposed && result != null) currentOnText(result)
+            if (!disposed && result != null) {
+                ejecutorPrincipal.execute {
+                    if (!disposed) currentOnText(result)
+                }
+            }
         }
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
@@ -82,34 +88,47 @@ fun QrCamera(onText: (String) -> Unit, modifier: Modifier = Modifier, onError: (
             } catch (_: Exception) {
                 informarError()
             }
-        }, executor)
+        }, ejecutorPrincipal)
         onDispose {
             disposed = true
             analysis.clearAnalyzer()
             boundProvider?.unbind(preview, analysis)
+            ejecutorAnalisis.shutdown()
         }
     }
 }
 
-internal fun decodeQr(image: ImageProxy): String? {
-    val plane = image.planes.firstOrNull() ?: return null
-    if (plane.pixelStride != 1) return null
-    val buffer = plane.buffer
-    val bytes = ByteArray(buffer.remaining())
-    buffer.get(bytes)
-    return try {
-        val source = PlanarYUVLuminanceSource(
-            bytes,
-            plane.rowStride,
-            image.height,
-            0,
-            0,
-            image.width,
-            image.height,
-            false,
-        )
-        QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text
-    } catch (_: Exception) {
-        null
+private class DecodificadorQrReutilizable {
+    private val lector = QRCodeReader()
+    private var bufer = ByteArray(0)
+
+    fun decodificar(image: ImageProxy): String? {
+        val plane = image.planes.firstOrNull() ?: return null
+        if (plane.pixelStride != 1) return null
+        val buffer = plane.buffer
+        val cantidad = buffer.remaining()
+        if (bufer.size != cantidad) {
+            bufer = ByteArray(cantidad)
+        }
+        buffer.get(bufer)
+        return try {
+            val source = PlanarYUVLuminanceSource(
+                bufer,
+                plane.rowStride,
+                image.height,
+                0,
+                0,
+                image.width,
+                image.height,
+                false,
+            )
+            lector.decode(BinaryBitmap(HybridBinarizer(source))).text
+        } catch (_: Exception) {
+            null
+        } finally {
+            lector.reset()
+        }
     }
 }
+
+internal fun decodeQr(image: ImageProxy): String? = DecodificadorQrReutilizable().decodificar(image)

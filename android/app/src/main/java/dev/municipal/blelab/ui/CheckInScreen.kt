@@ -4,7 +4,6 @@ import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -13,8 +12,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,11 +28,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.municipal.blelab.R
 import dev.municipal.blelab.core.Simulation
-import dev.municipal.blelab.session.LabUiState
+import dev.municipal.blelab.session.CheckInUi
+import kotlinx.coroutines.delay
+
+@Immutable
+data class EstadoMarcacionLab(
+    val checkIn: CheckInUi = CheckInUi(),
+    val capturaEnCurso: Boolean = false,
+    val ubicacionActiva: Boolean = true,
+)
 
 @Composable
 fun CheckInScreen(
-    state: LabUiState,
+    state: EstadoMarcacionLab,
     viewModel: LabViewModel,
     onRequestPermissions: (List<String>) -> Unit,
     onOpenLocationSettings: () -> Unit,
@@ -54,23 +63,33 @@ fun CheckInScreen(
             },
             cerrar = { fase = null },
             camara = { QrCamera(viewModel::onQrText, it, viewModel::informarFalloDeCamara) },
-            detalle = { ListeningStatus(state) },
+            detalle = { ListeningStatus(state.checkIn) },
         )
     }
 }
 
 @Composable
-private fun ListeningStatus(state: LabUiState) {
-    val check = state.checkIn
-    val elapsed = (SystemClock.elapsedRealtime() - check.startedElapsed).coerceAtLeast(0L)
-    val remaining = (Simulation.CHECKIN_LIMIT_MS - elapsed).coerceAtLeast(0L)
+private fun ListeningStatus(check: CheckInUi) {
+    var restante by remember(check.startedElapsed) {
+        mutableLongStateOf(
+            (Simulation.CHECKIN_LIMIT_MS - (SystemClock.elapsedRealtime() - check.startedElapsed).coerceAtLeast(0L))
+                .coerceAtLeast(0L),
+        )
+    }
+    LaunchedEffect(check.startedElapsed) {
+        while (restante > 0L) {
+            delay(250L)
+            val elapsed = (SystemClock.elapsedRealtime() - check.startedElapsed).coerceAtLeast(0L)
+            restante = (Simulation.CHECKIN_LIMIT_MS - elapsed).coerceAtLeast(0L)
+        }
+    }
     MunicipalGlass(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusLine(R.drawable.ic_qr_mark, "QR leído", seen = check.qrText != null)
             StatusLine(R.drawable.ic_beacon, "Baliza oída", seen = check.bleIdentifier != null)
             CountdownRing(
-                progress = remaining / Simulation.CHECKIN_LIMIT_MS.toFloat(),
-                secondsLabel = ((remaining + 999) / 1000).toString(),
+                progress = restante / Simulation.CHECKIN_LIMIT_MS.toFloat(),
+                secondsLabel = ((restante + 999) / 1000).toString(),
                 caption = "segundos para cerrar el par",
                 compact = true,
             )
@@ -80,7 +99,7 @@ private fun ListeningStatus(state: LabUiState) {
 
 @Composable
 private fun ResultPane(
-    state: LabUiState,
+    state: EstadoMarcacionLab,
     onRequestPermissions: (List<String>) -> Unit,
     onOpenLocationSettings: () -> Unit,
     viewModel: LabViewModel,
@@ -88,7 +107,7 @@ private fun ResultPane(
 ) {
     val check = state.checkIn
     val phase = check.phase
-    val captureBusy = state.capturePhase == "running" || state.capturePhase == "gap"
+    val captureBusy = state.capturaEnCurso
     val accepted = phase == "accepted"
     val resultado = ResultadoFichada.laboratorio(phase, check.message)
     val reintento = resultado?.tono == TonoResultado.ERROR
@@ -102,7 +121,7 @@ private fun ResultPane(
     }) {
         if (resultado != null) PanelResultadoFichada(resultado) else BrandLockup("Marcar asistencia")
         if (check.requiereAjustes) AccionAjustesDeLaApp()
-        if (!state.capabilities.locationServiceEnabled) {
+        if (!state.ubicacionActiva) {
             Column {
                 Text(
                     "La ubicación del sistema está apagada. En varios Android el escaneo no arranca sin ella.",

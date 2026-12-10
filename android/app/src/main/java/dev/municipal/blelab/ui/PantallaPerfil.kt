@@ -1,10 +1,8 @@
 package dev.municipal.blelab.ui
 
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,6 +20,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -30,10 +31,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,8 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -66,8 +66,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import dev.municipal.blelab.production.AsistenciaDiaria
 import dev.municipal.blelab.R
+import dev.municipal.blelab.production.AsistenciaDiaria
 import dev.municipal.blelab.production.DiaPerfil
 import dev.municipal.blelab.production.MesPerfil
 import dev.municipal.blelab.production.SolicitudLicencia
@@ -76,6 +76,8 @@ import dev.municipal.blelab.production.fechaLegible
 import dev.municipal.blelab.production.fechaMunicipal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+private val nombresSemana = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
 
 @Composable
 internal fun PantallaPerfil(
@@ -143,16 +145,24 @@ private fun PerfilDelAnio(
     val corrutinas = rememberCoroutineScope()
     val reducirMovimiento = LocalReduceMotion.current
     val asistencia = remember { mutableStateMapOf<MesPerfil, ConsultaPerfil<List<AsistenciaDiaria>>>() }
+    val reintentosCompletados = remember { mutableMapOf<MesPerfil, Int>() }
     var licencias by remember { mutableStateOf(ConsultaPerfil<List<SolicitudLicencia>>()) }
     var reintentarMes by remember { mutableIntStateOf(0) }
     var reintentarLicencias by remember { mutableIntStateOf(0) }
     var fechaElegida by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(mesEstable, reintentarMes) {
-        asistencia[mesEstable] = ConsultaPerfil()
-        asistencia[mesEstable] = consultar { cargarMes(mesEstable) }
+        val actual = asistencia[mesEstable]
+        if (actual?.datos != null && reintentosCompletados[mesEstable] == reintentarMes) return@LaunchedEffect
+        if (actual == null || actual.fallo) {
+            asistencia[mesEstable] = ConsultaPerfil()
+        }
+        val resultado = consultar { cargarMes(mesEstable) }
+        asistencia[mesEstable] = resultado
+        if (resultado.datos != null) reintentosCompletados[mesEstable] = reintentarMes
     }
     LaunchedEffect(reintentarLicencias) {
+        if (licencias.datos != null) return@LaunchedEffect
         licencias = ConsultaPerfil()
         licencias = consultar { cargarLicencias(anio) }
     }
@@ -180,7 +190,10 @@ private fun PerfilDelAnio(
             HorizontalPager(state = paginas, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { pagina ->
                 val visible = MesPerfil(anio, pagina + 1)
                 val registros = asistencia[visible]?.datos.orEmpty()
-                CalendarioPerfil(calendarioDeMes(visible, hoy, registros, licencias.datos.orEmpty()), hoy) { fechaElegida = it.fecha }
+                val semanas = remember(visible, hoy, registros, licencias.datos) {
+                    calendarioDeMes(visible, hoy, registros, licencias.datos.orEmpty())
+                }
+                CalendarioPerfil(semanas, hoy) { fechaElegida = it.fecha }
             }
             LeyendaPerfil()
         }
@@ -206,7 +219,6 @@ private fun PerfilDelAnio(
 
 @Composable
 private fun CalendarioPerfil(semanas: List<List<DiaPerfil?>>, hoy: String, elegir: (DiaPerfil) -> Unit) {
-    val nombres = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth < 266.dp || LocalDensity.current.fontScale >= 1.5f) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -219,7 +231,7 @@ private fun CalendarioPerfil(semanas: List<List<DiaPerfil?>>, hoy: String, elegi
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(Modifier.fillMaxWidth()) {
-                    nombres.forEach { nombre ->
+                    nombresSemana.forEach { nombre ->
                         Text(nombre, Modifier.weight(1f).padding(bottom = 6.dp), color = MunicipalColors.muted,
                             style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
@@ -240,7 +252,7 @@ private fun CalendarioPerfil(semanas: List<List<DiaPerfil?>>, hoy: String, elegi
 
 @Composable
 private fun CeldaPerfil(dia: DiaPerfil, hoy: Boolean, modificador: Modifier, elegir: () -> Unit) {
-    val eventos = eventosDelDia(dia)
+    val eventos = remember(dia) { eventosDelDia(dia) }
     val tinta = if (eventos.isEmpty()) MunicipalColors.ink else MunicipalColors.surface
     Box(
         modificador
@@ -252,26 +264,29 @@ private fun CeldaPerfil(dia: DiaPerfil, hoy: Boolean, modificador: Modifier, ele
                     elegir()
                     true
                 }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(34.dp).then(if (hoy) Modifier.border(2.dp, MunicipalColors.action, CircleShape) else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(Modifier.matchParentSize()) {
+            }
+            .drawBehind {
+                val diametro = 34.dp.toPx()
+                val radio = diametro / 2f
+                val inicio = Offset(center.x - radio, center.y - radio)
+                val tamano = Size(diametro, diametro)
                 if (eventos.size <= 1) {
                     val fondo = eventos.firstOrNull()?.let { colorSrgb(it.color) } ?: MunicipalColors.muted.copy(alpha = 0.08f)
-                    drawCircle(fondo)
+                    drawCircle(fondo, radius = radio, center = center)
                 } else {
                     val sector = 360f / eventos.size
                     eventos.forEachIndexed { indice, evento ->
-                        drawArc(colorSrgb(evento.color), -90f + indice * sector, sector, useCenter = true)
+                        drawArc(colorSrgb(evento.color), -90f + indice * sector, sector, useCenter = true, topLeft = inicio, size = tamano)
                     }
                 }
-            }
-            Text(dia.numero.toString(), style = MaterialTheme.typography.labelLarge, color = tinta)
-        }
+                if (hoy) {
+                    val grosor = 2.dp.toPx()
+                    drawCircle(MunicipalColors.action, radius = radio - grosor / 2f, center = center, style = Stroke(width = grosor))
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(dia.numero.toString(), style = MaterialTheme.typography.labelLarge, color = tinta)
     }
 }
 

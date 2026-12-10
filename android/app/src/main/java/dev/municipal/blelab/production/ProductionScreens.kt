@@ -233,7 +233,7 @@ fun ProductionAttendanceScreen(
         if (avisoSesion != null) AvisoDeInterfaz(avisoSesion, Modifier.fillMaxWidth())
         if (falloDelIntento != null && missing(context, permissions).isNotEmpty()) AccionAjustesDeLaApp()
         if (message.isNotEmpty()) Text(message, color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge)
-        MunicipalGlass(Modifier.fillMaxWidth()) {
+        MunicipalGlass(Modifier.fillMaxWidth(), refractarFondo = true) {
             AccionesDeFichada(!saving) { movimiento ->
                 action = movimiento
                 identificadorIntento = null
