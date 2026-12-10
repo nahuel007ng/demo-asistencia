@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -315,7 +314,7 @@ internal fun InterruptorTema(modificador: Modifier = Modifier) {
 
     Box(
         modificador
-            .heightIn(min = 44.dp)
+            .height(44.dp)
             .width(anchoPistaDp)
             .semantics(mergeDescendants = true) {
                 role = Role.Switch
@@ -533,7 +532,7 @@ private fun CapsulaGlassTabs(
     val corrutinas = rememberCoroutineScope()
 
     BoxWithConstraints(
-        modificador.widthIn(max = anchoMaximo),
+        modificador.widthIn(max = anchoMaximo).height(altoOpcion + rellenoPista * 2),
         contentAlignment = Alignment.Center,
     ) {
         val densidad = LocalDensity.current

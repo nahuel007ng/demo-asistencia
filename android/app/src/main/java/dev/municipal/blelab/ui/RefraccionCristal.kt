@@ -29,11 +29,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 internal class FondoOptico(val capa: GraphicsLayer) {
     var origen by mutableStateOf(Offset.Zero)
@@ -193,42 +197,62 @@ internal fun LenteGlassTabs(
                 Color.White.copy(alpha = if (oscuro) 0.10f else 0.20f),
             ),
         )
-        Canvas(
-            Modifier
-                .size(anchoOpcion, altoOpcion)
-                .graphicsLayer {
-                    val posicion = desplazamiento()
-                    translationX = posicion.x
-                    translationY = posicion.y
-                    this.scaleX = escalaX()
-                    this.scaleY = escalaY()
-                    shadowElevation = (if (oscuro) 6f else 4f).dp.toPx()
-                    ambientShadowColor = Color(0x28002454)
-                    spotColorFor(oscuro)?.let { spotShadowColor = it }
-                    shape = CircleShape
-                    clip = true
-                }
-                .border(1.dp, bordeGradiente, CircleShape),
-        ) {
-            val progreso = progresoCristal().coerceIn(0f, 1f)
-            val alpha = if (solido) 0.96f else 0.90f - 0.56f * progreso
-            drawRect(fondoPastilla.copy(alpha = alpha))
-            val brillo = maxOf(luzToque(), destelloLlegada())
-            if (brillo > 0.01f) {
-                val foco = puntoLuz()
-                val centro = Offset(size.width * (0.5f + foco.x * 0.5f), size.height * (0.5f + foco.y * 0.5f))
-                val radio = maxOf(size.width, size.height) * 0.9f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        0f to Color.White.copy(alpha = (if (oscuro) 0.18f else 0.30f) * brillo),
-                        1f to Color.Transparent,
+        SuperposicionCentrada(anchoOpcion, altoOpcion) {
+            Canvas(
+                Modifier
+                    .size(anchoOpcion, altoOpcion)
+                    .graphicsLayer {
+                        val posicion = desplazamiento()
+                        translationX = posicion.x
+                        translationY = posicion.y
+                        this.scaleX = escalaX()
+                        this.scaleY = escalaY()
+                        shadowElevation = (if (oscuro) 6f else 4f).dp.toPx()
+                        ambientShadowColor = Color(0x28002454)
+                        spotColorFor(oscuro)?.let { spotShadowColor = it }
+                        shape = CircleShape
+                        clip = true
+                    }
+                    .border(1.dp, bordeGradiente, CircleShape),
+            ) {
+                val progreso = progresoCristal().coerceIn(0f, 1f)
+                val alpha = if (solido) 0.96f else 0.90f - 0.56f * progreso
+                drawRect(fondoPastilla.copy(alpha = alpha))
+                val brillo = maxOf(luzToque(), destelloLlegada())
+                if (brillo > 0.01f) {
+                    val foco = puntoLuz()
+                    val centro = Offset(size.width * (0.5f + foco.x * 0.5f), size.height * (0.5f + foco.y * 0.5f))
+                    val radio = maxOf(size.width, size.height) * 0.9f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0f to Color.White.copy(alpha = (if (oscuro) 0.18f else 0.30f) * brillo),
+                            1f to Color.Transparent,
+                            center = centro,
+                            radius = radio.coerceAtLeast(1f),
+                        ),
+                        radius = radio,
                         center = centro,
-                        radius = radio.coerceAtLeast(1f),
-                    ),
-                    radius = radio,
-                    center = centro,
-                )
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun SuperposicionCentrada(
+    ancho: Dp,
+    alto: Dp,
+    contenido: @Composable () -> Unit,
+) {
+    val densidad = LocalDensity.current
+    val anchoPx = with(densidad) { ancho.toPx() }.roundToInt().coerceAtLeast(1)
+    val altoPx = with(densidad) { alto.toPx() }.roundToInt().coerceAtLeast(1)
+    Layout(content = contenido) { medibles, _ ->
+        val restricciones = Constraints.fixed(anchoPx, altoPx)
+        val medidos = medibles.map { it.measure(restricciones) }
+        layout(0, 0) {
+            medidos.forEach { it.place(-it.width / 2, -it.height / 2) }
         }
     }
 }
@@ -358,72 +382,74 @@ private fun LenteGlassTabsRefractada(
     var ultimoOscuro by remember { mutableStateOf(-1f) }
     val colorPastilla = colorSrgb(if (oscuro) PaletaGlassTabs.pastillaOscura else PaletaGlassTabs.pastillaClara)
 
-    Box(Modifier.size(anchoMarco, altoMarco).onGloballyPositioned { origen = it.positionInRoot() }) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .graphicsLayer {
-                    val posicion = desplazamiento()
-                    translationX = posicion.x
-                    translationY = posicion.y
-                }
-                .drawWithCache {
-                    if (size.width <= 0f || size.height <= 0f || barra.tamano == IntSize.Zero) {
-                        return@drawWithCache onDrawBehind {}
+    SuperposicionCentrada(anchoMarco, altoMarco) {
+        Box(Modifier.size(anchoMarco, altoMarco).onGloballyPositioned { origen = it.positionInRoot() }) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        val posicion = desplazamiento()
+                        translationX = posicion.x
+                        translationY = posicion.y
                     }
-                    val anchoBasePx = anchoOpcion.toPx()
-                    val altoBasePx = altoOpcion.toPx()
-                    val oscuroFloat = if (oscuro) 1f else 0f
-                    filtro.setFloatUniform("centro", size.width / 2f, size.height / 2f)
-                    filtro.setFloatUniform("densidad", density)
-                    filtro.setFloatUniform("oscuro", oscuroFloat)
-                    filtro.setFloatUniform("superficie", superficieFondo.red, superficieFondo.green, superficieFondo.blue)
-                    filtro.setFloatUniform("colorPastilla", colorPastilla.red, colorPastilla.green, colorPastilla.blue)
-                    val densidad = this
-                    val direccion = layoutDirection
-                    muestraBarra.record(densidad, direccion, barra.tamano) { drawLayer(barra.capa) }
-                    cristal.record(densidad, direccion, IntSize(size.width.toInt(), size.height.toInt())) {
-                        drawLayer(muestraBarra)
-                    }
-                    ultimoProgreso = -1f
-                    onDrawBehind {
-                        val sx = escalaX().coerceAtLeast(0.5f)
-                        val sy = escalaY().coerceAtLeast(0.5f)
-                        val progreso = progresoCristal().coerceIn(0f, 1f)
-                        val escarcha = escarchaLenteTabs(progreso)
-                        val luz = luzToque().coerceIn(0f, 1f)
-                        val destello = destelloLlegada().coerceIn(0f, 1f)
-                        val foco = puntoLuz()
-                        if (sx != ultimaEscalaX ||
-                            sy != ultimaEscalaY ||
-                            progreso != ultimoProgreso ||
-                            luz != ultimaLuz ||
-                            destello != ultimoDestello ||
-                            foco != ultimoPunto ||
-                            oscuroFloat != ultimoOscuro
-                        ) {
-                            filtro.setFloatUniform("semiejes", (anchoBasePx * sx) / 2f, (altoBasePx * sy) / 2f)
-                            filtro.setFloatUniform("progreso", progreso)
-                            filtro.setFloatUniform("escarcha", escarcha)
-                            filtro.setFloatUniform("luzToque", luz)
-                            filtro.setFloatUniform("destello", destello)
-                            filtro.setFloatUniform("puntoLuz", foco.x, foco.y)
-                            filtro.setFloatUniform("oscuro", oscuroFloat)
-                            cristal.renderEffect = RenderEffect.createRuntimeShaderEffect(filtro, "fondo").asComposeRenderEffect()
-                            ultimaEscalaX = sx
-                            ultimaEscalaY = sy
-                            ultimoProgreso = progreso
-                            ultimaLuz = luz
-                            ultimoDestello = destello
-                            ultimoPunto = foco
-                            ultimoOscuro = oscuroFloat
+                    .drawWithCache {
+                        if (size.width <= 0f || size.height <= 0f || barra.tamano == IntSize.Zero) {
+                            return@drawWithCache onDrawBehind {}
                         }
-                        val posicion = origen + desplazamiento()
-                        muestraBarra.moverMuestra(barra.origen - posicion)
-                        drawLayer(cristal)
-                    }
-                },
-        )
+                        val anchoBasePx = anchoOpcion.toPx()
+                        val altoBasePx = altoOpcion.toPx()
+                        val oscuroFloat = if (oscuro) 1f else 0f
+                        filtro.setFloatUniform("centro", size.width / 2f, size.height / 2f)
+                        filtro.setFloatUniform("densidad", density)
+                        filtro.setFloatUniform("oscuro", oscuroFloat)
+                        filtro.setFloatUniform("superficie", superficieFondo.red, superficieFondo.green, superficieFondo.blue)
+                        filtro.setFloatUniform("colorPastilla", colorPastilla.red, colorPastilla.green, colorPastilla.blue)
+                        val densidad = this
+                        val direccion = layoutDirection
+                        muestraBarra.record(densidad, direccion, barra.tamano) { drawLayer(barra.capa) }
+                        cristal.record(densidad, direccion, IntSize(size.width.toInt(), size.height.toInt())) {
+                            drawLayer(muestraBarra)
+                        }
+                        ultimoProgreso = -1f
+                        onDrawBehind {
+                            val sx = escalaX().coerceAtLeast(0.5f)
+                            val sy = escalaY().coerceAtLeast(0.5f)
+                            val progreso = progresoCristal().coerceIn(0f, 1f)
+                            val escarcha = escarchaLenteTabs(progreso)
+                            val luz = luzToque().coerceIn(0f, 1f)
+                            val destello = destelloLlegada().coerceIn(0f, 1f)
+                            val foco = puntoLuz()
+                            if (sx != ultimaEscalaX ||
+                                sy != ultimaEscalaY ||
+                                progreso != ultimoProgreso ||
+                                luz != ultimaLuz ||
+                                destello != ultimoDestello ||
+                                foco != ultimoPunto ||
+                                oscuroFloat != ultimoOscuro
+                            ) {
+                                filtro.setFloatUniform("semiejes", (anchoBasePx * sx) / 2f, (altoBasePx * sy) / 2f)
+                                filtro.setFloatUniform("progreso", progreso)
+                                filtro.setFloatUniform("escarcha", escarcha)
+                                filtro.setFloatUniform("luzToque", luz)
+                                filtro.setFloatUniform("destello", destello)
+                                filtro.setFloatUniform("puntoLuz", foco.x, foco.y)
+                                filtro.setFloatUniform("oscuro", oscuroFloat)
+                                cristal.renderEffect = RenderEffect.createRuntimeShaderEffect(filtro, "fondo").asComposeRenderEffect()
+                                ultimaEscalaX = sx
+                                ultimaEscalaY = sy
+                                ultimoProgreso = progreso
+                                ultimaLuz = luz
+                                ultimoDestello = destello
+                                ultimoPunto = foco
+                                ultimoOscuro = oscuroFloat
+                            }
+                            val posicion = origen + desplazamiento()
+                            muestraBarra.moverMuestra(barra.origen - posicion)
+                            drawLayer(cristal)
+                        }
+                    },
+            )
+        }
     }
 }
 
@@ -646,7 +672,8 @@ private const val REFRACCION_LENTE_TABS = """
         float glassL = max(dot(glass, float3(0.2126, 0.7152, 0.0722)), 0.0001);
         float2 foco = puntoLuz * semiejes;
         float radioGlow = max(semiejes.x, semiejes.y) * 1.45;
-        float alcanceGlow = max(1.0 - length(local - foco) / max(radioGlow, 1.0), 0.0);
+        float dGlow = smoothstep(1.0, 0.0, length(local - foco) / max(radioGlow, 1.0));
+        float alcanceGlow = dGlow * dGlow;
         float glowAt = destello * 1.15 * alcanceGlow;
         glass *= pow(glassL, 1.0 / (1.0 + glowAt)) / glassL;
 
