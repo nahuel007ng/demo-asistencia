@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -265,8 +266,10 @@ private fun CapsulaGlassTabs(
         val posicionPx = remember { Animatable(objetivoPx) }
         val progresoLente = remember { Animatable(0f) }
         val luzToque = remember { Animatable(0f) }
+        val destelloLlegada = remember { Animatable(0f) }
         var presionado by remember { mutableStateOf(false) }
         var arrastrando by remember { mutableStateOf(false) }
+        var habiaViajado by remember { mutableStateOf(false) }
         var puntoLuz by remember { mutableStateOf(Offset.Zero) }
         var ultimoAncho by remember { mutableStateOf(anchoTotalPx) }
 
@@ -275,7 +278,14 @@ private fun CapsulaGlassTabs(
         }
         val lenteActiva by remember(objetivoPx, reducirMovimiento) {
             derivedStateOf {
-                !reducirMovimiento && (presionado || arrastrando || viajando || progresoLente.value > 0.01f)
+                !reducirMovimiento && (
+                    presionado ||
+                        arrastrando ||
+                        viajando ||
+                        progresoLente.value > 0.01f ||
+                        luzToque.value > 0.01f ||
+                        destelloLlegada.value > 0.01f
+                    )
             }
         }
 
@@ -301,14 +311,25 @@ private fun CapsulaGlassTabs(
             if (reducirMovimiento) {
                 progresoLente.snapTo(0f)
                 luzToque.snapTo(0f)
+                destelloLlegada.snapTo(0f)
+                habiaViajado = false
                 return@LaunchedEffect
             }
             if (presionado || arrastrando || viajando) {
-                launch { progresoLente.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 260f)) }
+                if (viajando) habiaViajado = true
+                launch { progresoLente.animateTo(1f, spring(dampingRatio = 0.60f, stiffness = 280f)) }
                 if (presionado || arrastrando) {
                     launch { luzToque.animateTo(1f, tween(140)) }
                 }
             } else {
+                if (habiaViajado) {
+                    habiaViajado = false
+                    puntoLuz = Offset.Zero
+                    launch {
+                        destelloLlegada.animateTo(1f, tween(70))
+                        destelloLlegada.animateTo(0f, tween(240))
+                    }
+                }
                 launch { progresoLente.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 240f)) }
                 launch { luzToque.animateTo(0f, tween(280)) }
             }
@@ -359,6 +380,12 @@ private fun CapsulaGlassTabs(
             if (seleccionada) {
                 val alfa = if (lenteActiva) 0f else 1f
                 val elevacionPastilla = if (oscuro) 0.dp else 2.dp
+                val bordePastilla = Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (oscuro) 0.34f else 0.90f),
+                        if (oscuro) Color.White.copy(alpha = 0.08f) else Color(0x180F172A),
+                    ),
+                )
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -370,10 +397,7 @@ private fun CapsulaGlassTabs(
                             spotColor = Color(0x240F172A),
                         )
                         .background(fondoPastilla, CircleShape)
-                        .then(
-                            if (oscuro) Modifier.border(0.5.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-                            else Modifier,
-                        ),
+                        .border(1.dp, bordePastilla, CircleShape),
                 )
             }
         }
@@ -444,14 +468,17 @@ private fun CapsulaGlassTabs(
         }
         if (lenteActiva) {
             LenteGlassTabs(
-                modificador = Modifier.size(anchoOpcionDp, altoOpcion),
+                anchoOpcion = anchoOpcionDp,
+                altoOpcion = altoOpcion,
                 barra = capaBarra,
                 oscuro = oscuro,
+                superficieFondo = TemaMunicipal.colores.fondo,
                 desplazamiento = { Offset(posicionPx.value - anchoTotalPx / 2f, 0f) },
                 escalaX = { geometriaLenteTabs(progresoLente.value, reducirMovimiento).escalaX },
                 escalaY = { geometriaLenteTabs(progresoLente.value, reducirMovimiento).escalaY },
                 progresoCristal = { progresoLente.value },
                 luzToque = { luzToque.value },
+                destelloLlegada = { destelloLlegada.value },
                 puntoLuz = { puntoLuz },
             )
         }
