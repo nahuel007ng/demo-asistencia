@@ -143,6 +143,18 @@ class IdentidadVisualTest {
         assertEquals(GeometriaGota(1f, 1f), reducido)
     }
 
+    @Test fun laEscarchaDeLaLenteDespejaRapidoAlAbrir() {
+        assertEquals(1f, escarchaLenteTabs(0f), 0.001f)
+        assertEquals(0f, escarchaLenteTabs(1f), 0.001f)
+        assertTrue(escarchaLenteTabs(0.5f) < 0.25f)
+    }
+
+    @Test fun elMarcoDeLenteTabsDejaMargenParaHinchazonYSombra() {
+        val margen = margenLenteTabsDp(anchoOpcionDp = 160f, altoOpcionDp = 48f)
+        assertTrue(margen.xDp >= 160f * 0.06f + 10f)
+        assertTrue(margen.yDp >= 48f * 0.175f + 16f)
+    }
+
     @Test fun elDestinoDeArrastreRespetaLaDireccionDeLectura() {
         assertEquals(false, pestanaDestinoDeArrastre(0.3f, derechaAIzquierda = false))
         assertEquals(true, pestanaDestinoDeArrastre(0.7f, derechaAIzquierda = false))

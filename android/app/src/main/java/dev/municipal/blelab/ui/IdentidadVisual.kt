@@ -154,6 +154,17 @@ internal fun geometriaLenteTabs(progresoApertura: Float, reducirMovimiento: Bool
     return GeometriaGota(escalaX = 1f + 0.12f * t, escalaY = 1f + 0.35f * t)
 }
 
+internal fun escarchaLenteTabs(progresoApertura: Float): Float {
+    val t = progresoApertura.coerceIn(0f, 1f)
+    return (1f - t).toDouble().pow(2.2).toFloat()
+}
+
+internal fun margenLenteTabsDp(anchoOpcionDp: Float, altoOpcionDp: Float): DesfaseOptico =
+    DesfaseOptico(
+        xDp = anchoOpcionDp * 0.06f + 12f,
+        yDp = altoOpcionDp * 0.175f + 18f,
+    )
+
 internal enum class MaterialCristal { CLARO, TENIDO }
 
 internal enum class TonoBotonCristal(val material: MaterialCristal) {
