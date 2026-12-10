@@ -1,5 +1,11 @@
 # Estado del proyecto — Sistema de asistencia municipal
 
+## Verificación del acabado de cristal de los botones
+
+El 9 de diciembre de 2026 pasaron 26 pruebas del núcleo y 33 pruebas unitarias por variante Android. En un Pixel 4 virtual con Android 36.1 pasaron las tres pruebas instrumentadas por variante. La prueba táctil comprobó que el borde se retrae al presionar, que el botón recupera el relieve al cancelar el toque y que una pulsación completa ejecuta una sola acción. La revisión manual comparó los dos estados del botón y comprobó el recorrido de Marcar y Cancelar en el escáner.
+
+En iOS pasaron 22 pruebas de lógica. SwiftPM y xtool compilaron ambas variantes. Queda pendiente la revisión visual en un iPhone.
+
 ## Verificación de los colores del calendario y del isologotipo
 
 El 9 de diciembre de 2026 pasaron 26 pruebas del núcleo, 32 pruebas unitarias por variante Android y 2 pruebas instrumentadas por variante en un Pixel 4 virtual con Android 36.1. La revisión manual comprobó el isologotipo centrado debajo de los accesos de prueba, el calendario sin título ni símbolos, los gestos entre meses y el detalle de una licencia. Un caso de prueba mostró una tardanza, un feriado y una licencia en tres sectores del mismo día.
