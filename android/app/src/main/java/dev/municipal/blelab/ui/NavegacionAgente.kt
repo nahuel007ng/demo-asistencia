@@ -231,9 +231,9 @@ private fun BarraAgente(muestraPerfil: Boolean, marcar: () -> Unit, abrirPerfil:
                         ambientColor = Color(0x40000B1C),
                         spotColor = Color(0x55000B1C),
                     )
+                    .registrarFondoOptico(capaBarra)
                     .background(colorSrgb(PaletaBarraClara.fondo), formaBarra)
-                    .border(1.dp, colorSrgb(PaletaBarraClara.borde).copy(alpha = 0.65f), formaBarra)
-                    .registrarFondoOptico(capaBarra),
+                    .border(1.dp, colorSrgb(PaletaBarraClara.borde).copy(alpha = 0.65f), formaBarra),
                 contentAlignment = Alignment.Center,
             ) {
                 if (capaBarra == null) gota()
