@@ -249,14 +249,14 @@ private const val REFRACCION_CRISTAL = """
         float radio = min(length(normalizada), 1.0);
         float aumento = ampliacion * (0.64 + 0.36 * radio);
         half4 muestra = fondo.eval(semiejes + distancia * (1.0 - aumento));
-        half3 teñida = mix(muestra.rgb, half3(tinte.rgb) * muestra.a, half(tinte.a));
+        half3 baseTinte = mix(muestra.rgb, half3(tinte.rgb) * muestra.a, half(tinte.a));
 
         float anchoRecto = max(semiejes.x - semiejes.y, 0.0);
         float2 curva = float2(max(abs(distancia.x) - anchoRecto, 0.0), distancia.y) / semiejes.y;
         float borde = smoothstep(0.87, 0.99, length(curva));
         float luz = 0.29 - 0.12 * normalizada.y;
         half intensidad = half(reflejo + borde * luz);
-        half3 claro = mix(teñida, half3(0.80, 0.91, 1.0) * muestra.a, intensidad);
+        half3 claro = mix(baseTinte, half3(0.80, 0.91, 1.0) * muestra.a, intensidad);
         return half4(claro, muestra.a);
     }
 """
