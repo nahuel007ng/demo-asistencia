@@ -1,5 +1,13 @@
 # Estado del proyecto — Sistema de asistencia municipal
 
+## Verificación de la refracción y la lente de navegación
+
+El 9 de diciembre de 2026 pasaron las pruebas unitarias y las tres instrumentadas de cada variante Android en un Pixel 4 virtual con Android 36.1. La prueba de refracción cambió el color del fondo durante la ejecución. Confirmó que el botón tomó el color nuevo y desplazó el borde entre los colores. La revisión en el emulador comprobó el cambio entre Marcar y Perfil y la posición de la lente durante el recorrido.
+
+Android activa la refracción a partir de Android 13. En versiones anteriores usa un fondo translúcido y conserva el desplazamiento de la selección. La preferencia de movimiento reducido aplica el cambio de posición sin animación.
+
+En iOS 26 la app usa Liquid Glass en los botones y la barra nativa de pestañas. En versiones anteriores los botones usan el material translúcido de SwiftUI. Compilaron las dos variantes y pasaron 22 pruebas de lógica. Queda pendiente la revisión visual en un iPhone.
+
 ## Verificación del acabado de cristal de los botones
 
 El 9 de diciembre de 2026 pasaron 26 pruebas del núcleo y 33 pruebas unitarias por variante Android. En un Pixel 4 virtual con Android 36.1 pasaron las tres pruebas instrumentadas por variante. La prueba táctil comprobó que el borde se retrae al presionar, que el botón recupera el relieve al cancelar el toque y que una pulsación completa ejecuta una sola acción. La revisión manual comparó los dos estados del botón y comprobó el recorrido de Marcar y Cancelar en el escáner.
