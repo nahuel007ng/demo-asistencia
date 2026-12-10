@@ -167,24 +167,31 @@ class VerificacionMarcaciones : Instrumentation() {
         val pestana = comprobarPestanaMarcar(checkNotNull(uiAutomation.rootInActiveWindow))
         val cajaPestana = generateSequence(pestana) { it.parent }.firstOrNull { it.isClickable } ?: pestana.parent ?: pestana
         val areaCaja = Rect().also(cajaPestana::getBoundsInScreen)
+        val areaTexto = Rect().also(pestana::getBoundsInScreen)
         val densidad = targetContext.resources.displayMetrics.density
-        val xBlanco = areaCaja.right - (2 * densidad).toInt()
-        val yBlanco = areaCaja.centerY()
+        check(kotlin.math.abs(areaTexto.centerY() - areaCaja.centerY()) <= (4 * densidad).toInt()) {
+            "La etiqueta Marcar no quedó centrada verticalmente dentro de su pestaña"
+        }
+        val xPastilla = areaCaja.right - (12 * densidad).toInt()
+        val yPastilla = areaCaja.centerY()
         val xFondo = (4 * densidad).toInt()
         val yFondo = areaCaja.top - (18 * densidad).toInt()
         val captura = checkNotNull(uiAutomation.takeScreenshot())
         val pixelBarraAntes: Int
         try {
-            pixelBarraAntes = captura.getPixel(xBlanco, yBlanco)
+            pixelBarraAntes = captura.getPixel(xPastilla, yPastilla)
             val pixelFondo = captura.getPixel(xFondo, yFondo)
-            check(Color.red(pixelBarraAntes) >= 235 && Color.green(pixelBarraAntes) >= 235 && Color.blue(pixelBarraAntes) >= 235) {
-                "La barra no es blanca: rgb=(${Color.red(pixelBarraAntes)}, ${Color.green(pixelBarraAntes)}, ${Color.blue(pixelBarraAntes)})"
-            }
             if (oscuro) {
+                check(Color.blue(pixelBarraAntes) > Color.red(pixelBarraAntes) + 35 && Color.red(pixelBarraAntes) < 45) {
+                    "La pastilla oscura no usa tono azul elevado: rgb=(${Color.red(pixelBarraAntes)}, ${Color.green(pixelBarraAntes)}, ${Color.blue(pixelBarraAntes)})"
+                }
                 check(Color.blue(pixelFondo) > Color.red(pixelFondo) + 35 && Color.red(pixelFondo) < 40) {
                     "No se distingue el fondo azul municipal fuera de la barra"
                 }
             } else {
+                check(Color.red(pixelBarraAntes) >= 235 && Color.green(pixelBarraAntes) >= 235 && Color.blue(pixelBarraAntes) >= 235) {
+                    "La pastilla clara no es blanca: rgb=(${Color.red(pixelBarraAntes)}, ${Color.green(pixelBarraAntes)}, ${Color.blue(pixelBarraAntes)})"
+                }
                 check(Color.red(pixelFondo) >= 235 && Color.green(pixelFondo) >= 235 && Color.blue(pixelFondo) >= 235) {
                     "No se distingue el fondo blanco en modo claro"
                 }
@@ -207,14 +214,14 @@ class VerificacionMarcaciones : Instrumentation() {
             SystemClock.sleep(120)
             val capturaPresion = checkNotNull(uiAutomation.takeScreenshot())
             try {
-                val pixelBarraPresion = capturaPresion.getPixel(xBlanco, yBlanco)
+                val pixelBarraPresion = capturaPresion.getPixel(xPastilla, yPastilla)
                 val diferencia = maxOf(
                     kotlin.math.abs(Color.red(pixelBarraAntes) - Color.red(pixelBarraPresion)),
                     kotlin.math.abs(Color.green(pixelBarraAntes) - Color.green(pixelBarraPresion)),
                     kotlin.math.abs(Color.blue(pixelBarraAntes) - Color.blue(pixelBarraPresion)),
                 )
-                check(diferencia <= 12) {
-                    "El fondo de la pestaña cambió de color al presionar (diferencia: $diferencia)"
+                check(diferencia <= 52) {
+                    "La pastilla cambió de color de forma brusca al presionar (diferencia: $diferencia)"
                 }
             } finally {
                 capturaPresion.recycle()
