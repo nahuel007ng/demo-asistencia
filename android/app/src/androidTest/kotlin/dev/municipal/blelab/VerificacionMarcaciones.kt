@@ -163,6 +163,39 @@ class VerificacionMarcaciones : Instrumentation() {
         runOnMainSync { actividad.finish() }
     }
 
+    private fun verificarContinuidadBarra() {
+        val pestana = comprobarPestanaMarcar(checkNotNull(uiAutomation.rootInActiveWindow))
+        val etiqueta = Rect().also(pestana::getBoundsInScreen)
+        val densidad = targetContext.resources.displayMetrics.density
+        val bordeSuperior = etiqueta.top - (42 * densidad).toInt()
+        val distancia = (7 * densidad).toInt()
+        val x = distancia
+        val captura = checkNotNull(uiAutomation.takeScreenshot())
+        try {
+            val pantalla = captura.getPixel(x, bordeSuperior - distancia)
+            val barra = captura.getPixel(x, bordeSuperior + distancia)
+            val diferencia = maxOf(
+                kotlin.math.abs(Color.red(pantalla) - Color.red(barra)),
+                kotlin.math.abs(Color.green(pantalla) - Color.green(barra)),
+                kotlin.math.abs(Color.blue(pantalla) - Color.blue(barra)),
+            )
+            check(diferencia <= 5) { "La barra corta el fondo municipal (diferencia de color: $diferencia)" }
+        } finally {
+            captura.recycle()
+        }
+    }
+
+    private fun comprobarPestanaMarcar(raiz: AccessibilityNodeInfo): AccessibilityNodeInfo {
+        fun recorrer(nodo: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (nodo.text?.toString() == "Marcar") {
+                val area = Rect().also(nodo::getBoundsInScreen)
+                if (area.top > targetContext.resources.displayMetrics.heightPixels * 3 / 4) return nodo
+            }
+            return (0 until nodo.childCount).firstNotNullOfOrNull { indice -> nodo.getChild(indice)?.let(::recorrer) }
+        }
+        return checkNotNull(recorrer(raiz)) { "No apareció la pestaña Marcar" }
+    }
+
     private fun verificarPerfil() {
         val actividad = startActivitySync(Intent(targetContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
@@ -179,6 +212,7 @@ class VerificacionMarcaciones : Instrumentation() {
                 "El isologotipo no quedó centrado"
             }
             check(marca.centerY() < pantalla.heightPixels / 3) { "El isologotipo no quedó en la parte superior" }
+            verificarContinuidadBarra()
             guardarCaptura("marcar-colores")
             tocar("Kiosco")
             esperar("Kiosco de asistencia")
@@ -199,6 +233,7 @@ class VerificacionMarcaciones : Instrumentation() {
             esperar("Feriado")
             esperar("Licencia aprobada")
             check(buscar("Sáb y dom · Fin de semana") == null)
+            verificarContinuidadBarra()
             guardarCaptura("calendario-colores")
             tocar("Marcar")
             esperar("Marcar asistencia")

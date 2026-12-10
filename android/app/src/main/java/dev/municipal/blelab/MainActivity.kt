@@ -5,7 +5,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.view.WindowManager
@@ -62,7 +64,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val barras = SystemBarStyle.dark(MunicipalColors.background.toArgb())
-        enableEdgeToEdge(statusBarStyle = barras, navigationBarStyle = barras)
+        val navegacion = if (Build.VERSION.SDK_INT >= 29) SystemBarStyle.dark(Color.TRANSPARENT) else barras
+        enableEdgeToEdge(statusBarStyle = barras, navigationBarStyle = navegacion)
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent {
             ProvideMunicipalAccessibility {
                 MunicipalTheme {

@@ -2,7 +2,6 @@ package dev.municipal.blelab.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -29,9 +27,12 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -56,25 +57,26 @@ internal fun NavegacionAgente(
 
 @Composable
 private fun BarraAgente(muestraPerfil: Boolean, marcar: () -> Unit, abrirPerfil: () -> Unit) {
-    val fondo = recordarFondoOptico()
+    val fondo = LocalFondoOptico.current
+    val iconos = if (fondo != null) recordarFondoOptico() else null
+    val derecha = muestraPerfil.xor(LocalLayoutDirection.current == LayoutDirection.Rtl)
     val centro by animateFloatAsState(
-        if (muestraPerfil) 0.75f else 0.25f,
+        if (derecha) 0.75f else 0.25f,
         animationSpec = tween(if (LocalReduceMotion.current) 0 else 300),
         label = "Posición de la lente",
     )
-    BoxWithConstraints(Modifier.fillMaxWidth().background(MunicipalColors.surface)) {
-        val ancho = maxWidth
-        val anchoLente = 70.dp.coerceAtMost(ancho / 2)
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) {
+        val anchoLente = 70.dp.coerceAtMost(maxWidth / 2)
+        val anchoPx = with(LocalDensity.current) { maxWidth.toPx() }
         val lente: @Composable () -> Unit = {
             LenteCristal(
-                Modifier.offset { IntOffset((ancho * centro - anchoLente / 2).roundToPx(), 6.dp.roundToPx()) }
-                    .size(anchoLente, 36.dp),
-                fondo, ampliacion = 0.31f, reflejo = 0.09f,
+                Modifier.align(Alignment.TopCenter).padding(top = 6.dp).size(anchoLente, 36.dp),
+                fondo, ampliacion = 0.31f, reflejo = 0.09f, iconos = iconos,
+                desplazamiento = { Offset(anchoPx * (centro - 0.5f), 0f) },
             )
         }
         if (fondo == null) lente()
-        val superficie = if (fondo == null) Modifier else Modifier.background(MunicipalColors.surface)
-        Row(Modifier.fillMaxWidth().registrarFondoOptico(fondo).then(superficie).selectableGroup()) {
+        Row(Modifier.fillMaxWidth().registrarFondoOptico(iconos).selectableGroup()) {
             PestanaAgente("Marcar", Icons.Outlined.QrCodeScanner, !muestraPerfil, marcar, Modifier.weight(1f))
             PestanaAgente("Perfil", Icons.Outlined.Person, muestraPerfil, abrirPerfil, Modifier.weight(1f))
         }
