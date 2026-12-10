@@ -30,6 +30,15 @@ El GPS no entra en la fichada.
 - Escribe código sin comentarios. Conserva las directivas que exige el compilador o la herramienta.
 - Usa nombres en español que indiquen el propósito de cada variable, función, tipo y módulo. Mantén el mismo término para el mismo concepto.
 
+## Diseño e interfaz
+
+En cada cambio de diseño o creación de una interfaz nueva en este proyecto, usa las skills `design-taste-frontend` e `impeccable`. El agente determina qué skill aplicar y en qué momento según el objetivo del cambio:
+
+- Usa `impeccable` para diseñar, auditar, criticar, pulir, simplificar, animar o endurecer pantallas nativas de Android e iOS, accesibilidad, jerarquía, tipografía, color, movimiento, rendimiento visual y estados vacíos o de error.
+- Usa `design-taste-frontend` para definir dirección estética, evitar diseños genéricos y reforzar composición, ritmo visual y microinteracciones discretas, en especial en piezas web o demostraciones visuales.
+
+Si una recomendación de estas skills entra en conflicto con las reglas de este repositorio o con la guía de marca municipal, aplica las reglas del repositorio y la guía de marca.
+
 ## Instrucciones y respuestas
 
 Escribe la documentación, las instrucciones y las respuestas en español. Aplica los principios de redacción de [ASD-STE100](https://www.asd-ste100.org/STE_faq.html). Escribe oraciones breves, con una idea por oración y en voz activa. Usa un término por concepto. En un procedimiento, indica la condición antes de la acción.
