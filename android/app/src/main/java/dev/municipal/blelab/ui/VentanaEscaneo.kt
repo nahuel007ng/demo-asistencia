@@ -79,7 +79,7 @@ internal fun VentanaEscaneo(
                         )
                         if (fase == FaseEscaneo.LEYENDO) {
                             detalle()
-                            MunicipalAction("Cancelar", cancelar, Modifier.fillMaxWidth(), borde = true)
+                            MunicipalAction("Cancelar", cancelar, Modifier.fillMaxWidth(), acentuada = true)
                         }
                     }
                 }

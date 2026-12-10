@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -95,7 +96,11 @@ fun LabApp(
             val estado by viewModel.state.collectAsState()
             Column(pantalla) {
                 AtajoDePrueba(onClick = { herramienta = null }) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver a Marcar", modifier = Modifier.size(19.dp))
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        "Volver a Marcar",
+                        modifier = Modifier.size(19.dp).offset(x = DesfaseOpticoIcono.VOLVER.xDp.dp),
+                    )
                 }
                 val espacio = Modifier.weight(1f).fillMaxWidth()
                 if (herramienta == HerramientaDePrueba.KIOSCO) {
