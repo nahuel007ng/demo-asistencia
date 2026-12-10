@@ -192,3 +192,16 @@ En Android el modo Kiosco está en el emisor. Deja la radio en BLE propio, Reini
 3. Hecho en Kotlin y en Swift, contra `protocol/fixtures/simulation.json`, antes de abrir la cámara. En esta máquina corrió `:core:test`; sigue sin haber Mac local. Desde el 28 de octubre de 2026, el flujo de CI ejecuta también XCTest en un simulador iOS de GitHub. Los resultados y reportes de cada revisión están en su PR; no prueban BLE ni cámara físicos. El flujo de trabajo está en [CONTRIBUTING.md](../CONTRIBUTING.md).
 4. Probar en los dispositivos que ya se usaron: el kiosco muestra un QR que rota, el receptor escucha hasta 15 segundos, corta al primer par válido y, si el techo se cumple, ofrece reintentar y después sugiere la asistencia asistida. Sin red. Los relojes tienen que estar a menos de unos 15 segundos.
 5. La verificación solicitada tras corregir Android Lint cubre, en una instalación nueva de Android API 31 o superior, la solicitud conjunta de ubicación precisa y aproximada: conceder precisa y probar receptor BLE y cámara; conceder solo aproximada debe mantener la solicitud de precisa. El 28 de octubre de 2026, el propietario confirmó que las pruebas de los últimos cambios pasaron en Android e iOS y se dio por cerrada la verificación pendiente del PR de CI. Es una confirmación del propietario, sin nuevas trazas ni detalle de dispositivos adjuntos; no cambia las mediciones del laboratorio. El GPS no se incorpora a la fichada.
+
+## Fluidez de la interfaz en Android
+
+El 9 de diciembre de 2026 se comparó el APK de laboratorio anterior con el APK optimizado en el mismo emulador Pixel 4 con Android 36.1. Cada versión tuvo tres pasadas. Cada pasada tuvo 20 cambios de pestaña y 10 ciclos de apertura y cancelación del escáner. Las animaciones estaban a 1×. La medición usó `dumpsys gfxinfo` sin grabar la pantalla.
+
+| Recorrido | P95 anterior | P95 optimizado | Cuadros fuera de plazo antes | Cuadros fuera de plazo después |
+| --- | ---: | ---: | ---: | ---: |
+| Marcar ↔ Perfil | 539,13 ms | 451,44 ms | 79,87 % | 77,92 % |
+| Abrir y cancelar el escáner | 69,12 ms | 61,41 ms | 100 % | 95,45 % |
+
+La tabla muestra las medianas de las tres pasadas. En las pestañas, el P95 optimizado varió entre 401,31 y 809,37 ms. La muestra del escáner tuvo entre 19 y 22 cuadros válidos por pasada y cubre la apertura y la cancelación. Queda pendiente medir la fluidez en un teléfono.
+
+En el emulador, el fondo se vio continuo entre la pantalla, la barra de pestañas y la navegación del sistema. Se comprobó con gestos y con tres botones. La lente pasó por ambos íconos y el escáner volvió a Marcar al cancelar. Las variantes de laboratorio e integración pasaron las pruebas unitarias y las pruebas instrumentadas de marcaciones.
