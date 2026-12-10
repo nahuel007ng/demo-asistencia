@@ -94,6 +94,20 @@ internal object PaletaBarraClara {
     const val borde = 0xCBD5E1
 }
 
+internal object PaletaClara {
+    const val fondo = 0xFFFFFF
+    const val superficie = 0xF9FAFB
+    const val texto = 0x111827
+    const val secundario = 0x6B7280
+    const val institucional = 0x0F4C94
+    const val primario = 0x0F4C94
+    const val enlace = 0x45B5DB
+    const val acento = 0xF0901B
+    const val confirmacion = 0x45803B
+    const val error = 0xDC2626
+    const val bordeSuperficie = 0xE5E7EB
+}
+
 internal data class GeometriaGota(val escalaX: Float, val escalaY: Float)
 
 internal fun posicionGotaNavegacion(muestraPerfil: Boolean, derechaAIzquierda: Boolean): Float =
@@ -101,6 +115,21 @@ internal fun posicionGotaNavegacion(muestraPerfil: Boolean, derechaAIzquierda: B
 
 internal fun geometriaGotaNavegacion(activa: Boolean, reducirMovimiento: Boolean): GeometriaGota =
     if (activa && !reducirMovimiento) GeometriaGota(1.22f, 1.28f) else GeometriaGota(1f, 1f)
+
+internal fun deformacionGotaPorVelocidad(
+    velocidadNormalizada: Float,
+    arrastrando: Boolean,
+    reducirMovimiento: Boolean,
+): GeometriaGota {
+    if (reducirMovimiento) return GeometriaGota(1f, 1f)
+    if (arrastrando) return GeometriaGota(1.16f, 1.18f)
+    val impulso = (kotlin.math.abs(velocidadNormalizada) / 3.2f).coerceIn(0f, 1f)
+    val curva = impulso * (2f - impulso)
+    return GeometriaGota(
+        escalaX = 1f + 0.18f * curva,
+        escalaY = 1f + 0.14f * curva,
+    )
+}
 
 internal fun pestanaDestinoDeArrastre(fraccion: Float, derechaAIzquierda: Boolean): Boolean =
     (fraccion >= 0.5f).xor(derechaAIzquierda)

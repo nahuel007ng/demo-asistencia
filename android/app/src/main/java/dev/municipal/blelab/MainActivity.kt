@@ -22,6 +22,10 @@ import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import dev.municipal.blelab.production.ProductionAttendanceScreen
@@ -63,13 +67,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val barras = SystemBarStyle.dark(MunicipalColors.background.toArgb())
-        val navegacion = if (Build.VERSION.SDK_INT >= 29) SystemBarStyle.dark(Color.TRANSPARENT) else barras
+        val barras = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+        val navegacion = if (Build.VERSION.SDK_INT >= 29) barras else SystemBarStyle.dark(MunicipalColors.background.toArgb())
         enableEdgeToEdge(statusBarStyle = barras, navigationBarStyle = navegacion)
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent {
+            var modoOscuro by rememberSaveable { mutableStateOf(leerModoOscuro()) }
             ProvideMunicipalAccessibility {
-                MunicipalTheme {
+                MunicipalTheme(
+                    oscuro = modoOscuro,
+                    alCambiarModo = { nuevo ->
+                        modoOscuro = nuevo
+                        guardarModoOscuro(nuevo)
+                    },
+                ) {
                     val modificador = Modifier.fillMaxSize().safeDrawingPadding()
                     when {
                         BuildConfig.INTEGRACION_ASISTENCIA -> {
@@ -156,5 +167,12 @@ class MainActivity : ComponentActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(share, "Exportar sesión"))
+    }
+
+    private fun leerModoOscuro(): Boolean =
+        getSharedPreferences("preferencias_tema", Context.MODE_PRIVATE).getBoolean("modo_oscuro", true)
+
+    private fun guardarModoOscuro(oscuro: Boolean) {
+        getSharedPreferences("preferencias_tema", Context.MODE_PRIVATE).edit().putBoolean("modo_oscuro", oscuro).apply()
     }
 }

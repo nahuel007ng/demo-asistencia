@@ -113,4 +113,43 @@ class IdentidadVisualTest {
         assertEquals(true, pestanaDestinoDeArrastre(0.3f, derechaAIzquierda = true))
         assertEquals(false, pestanaDestinoDeArrastre(0.7f, derechaAIzquierda = true))
     }
+
+    @Test fun laPaletaClaraCumpleBrandingYContraste() {
+        assertEquals(0xFFFFFF, PaletaClara.fondo)
+        assertEquals(0xF9FAFB, PaletaClara.superficie)
+        assertEquals(0x111827, PaletaClara.texto)
+        assertEquals(0x6B7280, PaletaClara.secundario)
+        assertEquals(0x0F4C94, PaletaClara.primario)
+        assertEquals(0x45B5DB, PaletaClara.enlace)
+        assertEquals(0xF0901B, PaletaClara.acento)
+        val pares = listOf(
+            PaletaClara.texto to PaletaClara.fondo,
+            PaletaClara.texto to PaletaClara.superficie,
+            PaletaClara.secundario to PaletaClara.fondo,
+            PaletaClara.secundario to PaletaClara.superficie,
+            PaletaClara.fondo to PaletaClara.primario,
+            PaletaClara.fondo to PaletaClara.confirmacion,
+            PaletaClara.fondo to PaletaClara.error,
+        )
+        assertTrue(pares.all { (texto, fondo) -> contrasteSrgb(texto, fondo) >= 4.5 })
+    }
+
+    @Test fun elEsquemaSeAdaptaAlModoClaroYOscuro() {
+        assertEquals(PaletaOscura.fondo, esquemaMunicipal(oscuro = true).background.toArgb() and 0xffffff)
+        assertEquals(PaletaClara.fondo, esquemaMunicipal(oscuro = false).background.toArgb() and 0xffffff)
+        assertEquals(PaletaClara.primario, esquemaMunicipal(oscuro = false).primary.toArgb() and 0xffffff)
+    }
+
+    @Test fun laDeformacionFluidaRespondeALaVelocidadYRespetaMovimientoReducido() {
+        val reposo = deformacionGotaPorVelocidad(0f, arrastrando = false, reducirMovimiento = false)
+        val impulso = deformacionGotaPorVelocidad(2.5f, arrastrando = false, reducirMovimiento = false)
+        val arrastre = deformacionGotaPorVelocidad(0f, arrastrando = true, reducirMovimiento = false)
+        val reducido = deformacionGotaPorVelocidad(3f, arrastrando = true, reducirMovimiento = true)
+        assertEquals(GeometriaGota(1f, 1f), reposo)
+        assertTrue(impulso.escalaX > 1.10f)
+        assertTrue(impulso.escalaY > 1.08f)
+        assertTrue(arrastre.escalaX > 1.10f)
+        assertTrue(arrastre.escalaY > 1.10f)
+        assertEquals(GeometriaGota(1f, 1f), reducido)
+    }
 }
