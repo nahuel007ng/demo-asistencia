@@ -1,6 +1,8 @@
 package dev.municipal.blelab.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +66,8 @@ internal fun BotonCristal(
     val enfocado by interacciones.collectIsFocusedAsState()
     val reducirMovimiento = LocalReduceMotion.current
     val fondo = LocalFondoOptico.current
+    val oscuro = TemaMunicipal.oscuro
+    val colores = TemaMunicipal.colores
     val presion = remember { Animatable(0f) }
 
     LaunchedEffect(interacciones, habilitado, reducirMovimiento) {
@@ -73,12 +78,18 @@ internal fun BotonCristal(
         interacciones.interactions.collect { interaccion ->
             when (interaccion) {
                 is PressInteraction.Press -> launch {
-                    val duracion = if (reducirMovimiento) 0 else 90
-                    if (duracion == 0) presion.snapTo(1f) else presion.animateTo(1f, tween(duracion))
+                    if (reducirMovimiento) {
+                        presion.snapTo(1f)
+                    } else {
+                        presion.animateTo(1f, tween(110, easing = FastOutSlowInEasing))
+                    }
                 }
                 is PressInteraction.Release, is PressInteraction.Cancel -> launch {
-                    val duracion = if (reducirMovimiento) 0 else 150
-                    if (duracion == 0) presion.snapTo(0f) else presion.animateTo(0f, tween(duracion))
+                    if (reducirMovimiento) {
+                        presion.snapTo(0f)
+                    } else {
+                        presion.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = 420f))
+                    }
                 }
             }
         }
@@ -89,7 +100,28 @@ internal fun BotonCristal(
         secundario -> 0.046f
         else -> 0.078f
     }
-    val foco = if (enfocado || acentuado) Modifier.border(1.5.dp, if (acentuado) MunicipalColors.action else MunicipalColors.sky, CircleShape) else Modifier
+    val tinteBoton = when {
+        oscuro -> Color.Transparent
+        !secundario -> colores.primario.copy(alpha = if (habilitado) 0.92f else 0.45f)
+        else -> Color.White.copy(alpha = if (habilitado) 0.86f else 0.62f)
+    }
+    val bordeRespaldo = if (oscuro) colores.secundario.copy(alpha = 0.48f) else colores.bordeSuperficie
+    val colorContenido = when {
+        !habilitado -> colores.secundario
+        oscuro -> colores.texto
+        !secundario -> colores.textoSobrePrimario
+        else -> colores.institucional
+    }
+    val bordeClaroSecundario = if (!oscuro && secundario && !enfocado && !acentuado) {
+        Modifier.border(1.dp, colores.bordeSuperficie, CircleShape)
+    } else {
+        Modifier
+    }
+    val foco = if (enfocado || acentuado) {
+        Modifier.border(1.5.dp, if (acentuado) colores.acento else colores.primario, CircleShape)
+    } else {
+        Modifier
+    }
 
     Box(
         modificador.clickable(
@@ -98,19 +130,31 @@ internal fun BotonCristal(
         propagateMinConstraints = true,
     ) {
         Box(
-            Modifier.graphicsLayer {
-                val relieve = relieveBoton(presion.value, reducirMovimiento)
-                shape = CircleShape
-                clip = true
-                scaleX = relieve.escala
-                scaleY = relieve.escala
-                translationY = relieve.descenso.dp.toPx()
-                shadowElevation = if (habilitado) relieve.sombra.dp.toPx() else 0f
-            },
+            Modifier
+                .graphicsLayer {
+                    val relieve = relieveBoton(presion.value, reducirMovimiento)
+                    shape = CircleShape
+                    clip = true
+                    scaleX = relieve.escala
+                    scaleY = relieve.escala
+                    translationY = relieve.descenso.dp.toPx()
+                    shadowElevation = if (habilitado) relieve.sombra.dp.toPx() else 0f
+                    if (!oscuro) {
+                        ambientShadowColor = Color(0x28002454)
+                        spotShadowColor = Color(0x3D002454)
+                    }
+                }
+                .then(bordeClaroSecundario),
             contentAlignment = Alignment.Center,
         ) {
-            LenteCristal(Modifier.matchParentSize(), fondo, reflejo = reflejo)
-            CompositionLocalProvider(LocalContentColor provides if (habilitado) MunicipalColors.ink else MunicipalColors.muted) {
+            LenteCristal(
+                modificador = Modifier.matchParentSize(),
+                fondo = fondo,
+                reflejo = reflejo,
+                tinte = tinteBoton,
+                bordeRespaldo = bordeRespaldo,
+            )
+            CompositionLocalProvider(LocalContentColor provides colorContenido) {
                 contenido()
             }
         }

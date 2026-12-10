@@ -38,7 +38,7 @@ fun LabDesk(
 ) {
     var section by rememberSaveable { mutableIntStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Laboratorio", style = MaterialTheme.typography.headlineSmall, color = MunicipalColors.ink)
+        Text("Laboratorio", style = MaterialTheme.typography.headlineSmall, color = TemaMunicipal.colores.texto)
         ChoiceRow(
             options = listOf("0" to "Emisor", "1" to "Receptor", "2" to "Registro"),
             selected = section.toString(),

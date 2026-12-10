@@ -71,7 +71,7 @@ internal fun VentanaEscaneo(
                 val controles: @Composable (Modifier) -> Unit = { modificador ->
                     Column(modificador, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            fase.mensaje, style = MaterialTheme.typography.titleLarge, color = MunicipalColors.ink,
+                            fase.mensaje, style = MaterialTheme.typography.titleLarge, color = TemaMunicipal.colores.texto,
                             modifier = Modifier.semantics {
                                 heading()
                                 liveRegion = LiveRegionMode.Polite
@@ -106,7 +106,7 @@ private fun RecuadroEscaneo(fase: FaseEscaneo, camara: @Composable (Modifier) ->
         pulso.animateFloat(0.58f, 1f, infiniteRepeatable(tween(950), RepeatMode.Reverse), label = "brillo")
     } else null
     val color = colorSrgb(fase.color)
-    Box(modificador.clip(RoundedCornerShape(24.dp)).background(MunicipalColors.surface)) {
+    Box(modificador.clip(RoundedCornerShape(24.dp)).background(TemaMunicipal.colores.superficie)) {
         if (fase == FaseEscaneo.LEYENDO) camara(Modifier.matchParentSize())
         Canvas(Modifier.matchParentSize()) {
             val brillo = intensidad?.value ?: 1f

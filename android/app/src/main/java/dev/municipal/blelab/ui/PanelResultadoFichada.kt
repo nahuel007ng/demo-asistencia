@@ -46,9 +46,9 @@ internal fun AccionAjustesDeLaApp() {
 internal fun PanelResultadoFichada(resultado: ResultadoFichada, modificador: Modifier = Modifier) {
     val fondo = colorSrgb(colorResultado(resultado.tono))
     val tinta = if (resultado.tono == TonoResultado.CONFIRMACION || resultado.tono == TonoResultado.ERROR) {
-        MunicipalColors.ink
+        colorSrgb(PaletaOscura.texto)
     } else {
-        MunicipalColors.surface
+        colorSrgb(PaletaOscura.superficie)
     }
     Column(
         modificador.fillMaxWidth()
@@ -76,12 +76,13 @@ internal fun PanelResultadoFichada(resultado: ResultadoFichada, modificador: Mod
 
 @Composable
 internal fun AvisoDeInterfaz(texto: String, modificador: Modifier = Modifier) {
+    val colores = TemaMunicipal.colores
     Row(
-        modificador.background(MunicipalColors.surface, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+        modificador.background(colores.superficie, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = MunicipalColors.error, modifier = Modifier.size(20.dp))
-        Text(texto, color = MunicipalColors.ink, style = MaterialTheme.typography.bodyMedium)
+        Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = colores.error, modifier = Modifier.size(20.dp))
+        Text(texto, color = colores.texto, style = MaterialTheme.typography.bodyMedium)
     }
 }

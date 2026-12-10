@@ -3,6 +3,7 @@ package dev.municipal.blelab.production
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
@@ -33,7 +34,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.municipal.blelab.BuildConfig
-import dev.municipal.blelab.ui.MunicipalColors
+import dev.municipal.blelab.ui.InterruptorTema
 import dev.municipal.blelab.ui.MunicipalAction
 import dev.municipal.blelab.ui.AvisoDeInterfaz
 import dev.municipal.blelab.ui.ColumnaMunicipal
@@ -42,6 +43,7 @@ import dev.municipal.blelab.ui.PantallaCargaMunicipal
 import dev.municipal.blelab.ui.NavegacionAgente
 import dev.municipal.blelab.ui.PantallaPerfil
 import dev.municipal.blelab.ui.RutaInicial
+import dev.municipal.blelab.ui.TemaMunicipal
 import dev.municipal.blelab.ui.TransicionDePantalla
 import dev.municipal.blelab.ui.rutaDeInicio
 import kotlinx.coroutines.CancellationException
@@ -83,7 +85,7 @@ internal fun PantallaIntegracion(integracion: IntegracionAndroid, modificador: M
         RutaInicial.KIOSCO -> PantallaKioscoIntegrado(integracion, modificador)
         else -> TransicionDePantalla(ruta) {
             FormularioIntegracion("Asistencia · Pruebas", modificador, aviso) {
-                Text("Elegí el rol de este equipo.", color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge)
+                Text("Elegí el rol de este equipo.", color = TemaMunicipal.colores.secundario, style = MaterialTheme.typography.bodyLarge)
                 for ((opcion, etiqueta) in listOf(RolDePruebas.AGENTE to "Agente", RolDePruebas.KIOSCO to "Kiosco")) {
                     MunicipalAction(etiqueta, enabled = !guardando, modifier = Modifier.fillMaxWidth(), onClick = {
                         guardando = true
@@ -172,7 +174,7 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
             onDismissRequest = { confirmarReintento = false },
             title = { Text("Confirmá la revisión del alta") },
             text = { Text("Si el responsable confirmó que podés volver a enrolar el teléfono, tocá Continuar.") },
-            dismissButton = { TextButton(onClick = { confirmarReintento = false }) { Text("Cancelar", color = MunicipalColors.sky) } },
+            dismissButton = { TextButton(onClick = { confirmarReintento = false }) { Text("Cancelar", color = TemaMunicipal.colores.primario) } },
             confirmButton = {
                 TextButton(onClick = {
                     confirmarReintento = false
@@ -190,7 +192,7 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
                             consultando = false
                         }
                     }
-                }) { Text("Continuar", color = MunicipalColors.sky) }
+                }) { Text("Continuar", color = TemaMunicipal.colores.primario) }
             },
         )
     }
@@ -341,14 +343,15 @@ private fun FormularioClaves(kioscoGuardado: String?, modificador: Modifier, can
             }
         })
         if (kioscoGuardado != null) TextButton(enabled = !guardando, onClick = cancelar,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Volver al kiosco", color = MunicipalColors.sky) }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Volver al kiosco", color = TemaMunicipal.colores.primario) }
     }
 }
 
 @Composable
 private fun FormularioIntegracion(titulo: String, modificador: Modifier, aviso: String?, contenido: @Composable () -> Unit) {
     ColumnaMunicipal(modificador, ancho = 460) {
-        Text(titulo, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        Row(Modifier.fillMaxWidth()) { InterruptorTema() }
+        Text(titulo, style = MaterialTheme.typography.headlineMedium, color = TemaMunicipal.colores.texto, modifier = Modifier.semantics { heading() })
         if (aviso != null) AvisoDeInterfaz(aviso, Modifier.fillMaxWidth())
         MunicipalGlass(Modifier.fillMaxWidth(), refractarFondo = true) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { contenido() }
@@ -360,12 +363,13 @@ private fun FormularioIntegracion(titulo: String, modificador: Modifier, aviso: 
 private fun CampoIntegracion(etiqueta: String, valor: String, cambiar: (String) -> Unit,
     confidencial: Boolean = false, teclado: KeyboardType = KeyboardType.Text,
 ) {
-    OutlinedTextField(value = valor, onValueChange = { cambiar(it.take(128)) }, label = { Text(etiqueta, color = MunicipalColors.muted) },
+    val colores = TemaMunicipal.colores
+    OutlinedTextField(value = valor, onValueChange = { cambiar(it.take(128)) }, label = { Text(etiqueta, color = colores.secundario) },
         modifier = Modifier.fillMaxWidth(), singleLine = true, textStyle = MaterialTheme.typography.bodyLarge,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = MunicipalColors.ink, unfocusedTextColor = MunicipalColors.ink,
-            focusedBorderColor = MunicipalColors.sky, unfocusedBorderColor = MunicipalColors.muted,
-            cursorColor = MunicipalColors.sky,
+            focusedTextColor = colores.texto, unfocusedTextColor = colores.texto,
+            focusedBorderColor = colores.primario, unfocusedBorderColor = colores.secundario,
+            cursorColor = colores.primario,
         ),
         keyboardOptions = KeyboardOptions(keyboardType = if (confidencial) KeyboardType.Password else teclado),
         visualTransformation = if (confidencial) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,

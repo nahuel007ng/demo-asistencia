@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -89,21 +91,32 @@ internal fun PantallaPerfil(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hoy = fechaMunicipal() }
     val anio = hoy.take(4).toInt()
     val mesActual = hoy.substring(5, 7).toInt()
-    ColumnaMunicipal(modificador, ancho = 660) {
-        Text("Perfil", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
-        Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            RetratoPerfil(nombre, foto, demostracion)
-            if (nombre != null) Text(nombre, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-            if (legajo != null) Text("Legajo $legajo", color = MunicipalColors.muted)
-            if (demostracion) Text("Datos de demostración", color = MunicipalColors.muted, style = MaterialTheme.typography.labelLarge)
+    val colores = TemaMunicipal.colores
+    Column(modificador) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 16.dp),
+            horizontalArrangement = Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            InterruptorTema()
         }
-        key(anio) { PerfilDelAnio(anio, mesActual, hoy, cargarMes, cargarLicencias) }
+        ColumnaMunicipal(Modifier.weight(1f).fillMaxWidth(), ancho = 660) {
+            Text("Perfil", style = MaterialTheme.typography.headlineLarge, color = colores.texto, modifier = Modifier.semantics { heading() })
+            Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                RetratoPerfil(nombre, foto, demostracion)
+                if (nombre != null) Text(nombre, style = MaterialTheme.typography.headlineSmall, color = colores.texto, textAlign = TextAlign.Center)
+                if (legajo != null) Text("Legajo $legajo", color = colores.secundario)
+                if (demostracion) Text("Datos de demostración", color = colores.secundario, style = MaterialTheme.typography.labelLarge)
+            }
+            key(anio) { PerfilDelAnio(anio, mesActual, hoy, cargarMes, cargarLicencias) }
+        }
     }
 }
 
 @Composable
 private fun RetratoPerfil(nombre: String?, foto: ByteArray?, demostracion: Boolean) {
+    val colores = TemaMunicipal.colores
     val retrato = remember(foto) {
         foto?.let { bytes ->
             val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -113,13 +126,13 @@ private fun RetratoPerfil(nombre: String?, foto: ByteArray?, demostracion: Boole
             } else null
         }
     }
-    val marco = Modifier.size(84.dp).clip(CircleShape).background(MunicipalColors.surface)
+    val marco = Modifier.size(84.dp).clip(CircleShape).background(colores.superficie)
     val descripcion = nombre?.let { "Foto de $it" } ?: "Foto del empleado"
     when {
         demostracion -> Image(painterResource(R.drawable.retrato_juan_perez), descripcion, marco, contentScale = ContentScale.Crop)
         retrato != null -> Image(retrato, descripcion, marco, contentScale = ContentScale.Crop)
         else -> Box(marco, contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Person, contentDescription = null, tint = MunicipalColors.muted, modifier = Modifier.size(34.dp))
+            Icon(Icons.Outlined.Person, contentDescription = null, tint = colores.secundario, modifier = Modifier.size(34.dp))
         }
     }
 }
@@ -219,6 +232,7 @@ private fun PerfilDelAnio(
 
 @Composable
 private fun CalendarioPerfil(semanas: List<List<DiaPerfil?>>, hoy: String, elegir: (DiaPerfil) -> Unit) {
+    val colores = TemaMunicipal.colores
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth < 266.dp || LocalDensity.current.fontScale >= 1.5f) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -232,7 +246,7 @@ private fun CalendarioPerfil(semanas: List<List<DiaPerfil?>>, hoy: String, elegi
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(Modifier.fillMaxWidth()) {
                     nombresSemana.forEach { nombre ->
-                        Text(nombre, Modifier.weight(1f).padding(bottom = 6.dp), color = MunicipalColors.muted,
+                        Text(nombre, Modifier.weight(1f).padding(bottom = 6.dp), color = colores.secundario,
                             style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
                 }
@@ -253,7 +267,9 @@ private fun CalendarioPerfil(semanas: List<List<DiaPerfil?>>, hoy: String, elegi
 @Composable
 private fun CeldaPerfil(dia: DiaPerfil, hoy: Boolean, modificador: Modifier, elegir: () -> Unit) {
     val eventos = remember(dia) { eventosDelDia(dia) }
-    val tinta = if (eventos.isEmpty()) MunicipalColors.ink else MunicipalColors.surface
+    val colores = TemaMunicipal.colores
+    val oscuro = TemaMunicipal.oscuro
+    val tinta = if (eventos.isEmpty()) colores.texto else colorSrgb(PaletaOscura.superficie)
     Box(
         modificador
             .clickable(role = Role.Button, onClick = elegir)
@@ -271,7 +287,8 @@ private fun CeldaPerfil(dia: DiaPerfil, hoy: Boolean, modificador: Modifier, ele
                 val inicio = Offset(center.x - radio, center.y - radio)
                 val tamano = Size(diametro, diametro)
                 if (eventos.size <= 1) {
-                    val fondo = eventos.firstOrNull()?.let { colorSrgb(it.color) } ?: MunicipalColors.muted.copy(alpha = 0.08f)
+                    val fondo = eventos.firstOrNull()?.let { colorSrgb(it.color) }
+                        ?: colores.secundario.copy(alpha = if (oscuro) 0.08f else 0.14f)
                     drawCircle(fondo, radius = radio, center = center)
                 } else {
                     val sector = 360f / eventos.size
@@ -281,7 +298,7 @@ private fun CeldaPerfil(dia: DiaPerfil, hoy: Boolean, modificador: Modifier, ele
                 }
                 if (hoy) {
                     val grosor = 2.dp.toPx()
-                    drawCircle(MunicipalColors.action, radius = radio - grosor / 2f, center = center, style = Stroke(width = grosor))
+                    drawCircle(colores.acento, radius = radio - grosor / 2f, center = center, style = Stroke(width = grosor))
                 }
             },
         contentAlignment = Alignment.Center,
@@ -295,11 +312,12 @@ private fun describirDia(dia: DiaPerfil): String = (listOf(fechaLegible(dia.fech
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LeyendaPerfil() {
+    val colores = TemaMunicipal.colores
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         EventoCalendario.entries.forEach { evento ->
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).background(colorSrgb(evento.color), CircleShape))
-                Text(evento.titulo, color = MunicipalColors.muted, style = MaterialTheme.typography.labelMedium)
+                Text(evento.titulo, color = colores.secundario, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -307,17 +325,18 @@ private fun LeyendaPerfil() {
 
 @Composable
 private fun TarjetaLicencias(consulta: ConsultaPerfil<List<SolicitudLicencia>>, reintentar: () -> Unit) {
+    val colores = TemaMunicipal.colores
     MunicipalGlass(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             EncabezadoPerfil("Licencias")
             EstadoDeConsulta(consulta, "licencias", reintentar)
-            if (consulta.datos?.isEmpty() == true) Text("Todavía no hay solicitudes de licencia.", color = MunicipalColors.muted)
+            if (consulta.datos?.isEmpty() == true) Text("Todavía no hay solicitudes de licencia.", color = colores.secundario)
             consulta.datos.orEmpty().forEachIndexed { indice, solicitud ->
-                if (indice > 0) HorizontalDivider(color = MunicipalColors.muted.copy(alpha = 0.25f))
+                if (indice > 0) HorizontalDivider(color = colores.secundario.copy(alpha = 0.25f))
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(solicitud.tipo, style = MaterialTheme.typography.titleMedium)
-                    Text("${fechaLegible(solicitud.desde)} al ${fechaLegible(solicitud.hasta)}", color = MunicipalColors.muted)
-                    Text(solicitud.estado.titulo, style = MaterialTheme.typography.labelLarge)
+                    Text(solicitud.tipo, style = MaterialTheme.typography.titleMedium, color = colores.texto)
+                    Text("${fechaLegible(solicitud.desde)} al ${fechaLegible(solicitud.hasta)}", color = colores.secundario)
+                    Text(solicitud.estado.titulo, style = MaterialTheme.typography.labelLarge, color = colores.texto)
                 }
             }
         }
@@ -326,14 +345,15 @@ private fun TarjetaLicencias(consulta: ConsultaPerfil<List<SolicitudLicencia>>, 
 
 @Composable
 private fun EncabezadoPerfil(titulo: String) {
-    Text(titulo, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    Text(titulo, style = MaterialTheme.typography.titleLarge, color = TemaMunicipal.colores.texto, modifier = Modifier.semantics { heading() })
 }
 
 @Composable
 private fun EstadoDeConsulta(consulta: ConsultaPerfil<*>, seccion: String, reintentar: () -> Unit) {
     if (consulta.datos == null) {
+        val colores = TemaMunicipal.colores
         val mensaje = if (consulta.fallo) "No se pudo consultar $seccion." else "Cargando $seccion…"
-        Text(mensaje, color = MunicipalColors.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        Text(mensaje, color = colores.secundario, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         if (consulta.fallo) TextButton(onClick = reintentar) { Text("Reintentar $seccion") }
     }
 }

@@ -2,13 +2,11 @@ package dev.municipal.blelab.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,23 +28,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import dev.municipal.blelab.R
 
 @Composable
 internal fun PantallaCargaMunicipal(modificador: Modifier = Modifier) {
-    Box(modificador.fillMaxSize().background(MunicipalColors.background), contentAlignment = Alignment.Center) {
+    val colores = TemaMunicipal.colores
+    Box(modificador.fillMaxSize().background(colores.fondo), contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Image(painterResource(R.drawable.isologotipo_catamarca), contentDescription = "Catamarca Capital",
-                modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(640f / 220f))
-            Text("Cargando asistencia…", color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge,
+            IsologotipoMunicipal()
+            Text("Cargando asistencia…", color = colores.secundario, style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
@@ -72,10 +68,11 @@ internal fun ColumnaMunicipal(
     modificador: Modifier, ancho: Int = 560, desplazamiento: ScrollState = rememberScrollState(),
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
+    val espacioBarra = LocalEspacioBarraInferior.current
     Box(modificador, contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = ancho.dp).fillMaxSize().verticalScroll(desplazamiento)
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .padding(start = 20.dp, top = 24.dp, end = 20.dp, bottom = 24.dp + espacioBarra),
             verticalArrangement = Arrangement.spacedBy(16.dp), content = contenido,
         )
     }

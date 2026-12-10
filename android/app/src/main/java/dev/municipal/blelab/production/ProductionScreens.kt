@@ -53,9 +53,9 @@ import dev.municipal.blelab.core.LabPermissions
 import dev.municipal.blelab.core.ProductionCapture
 import dev.municipal.blelab.core.ProductionEvidence
 import dev.municipal.blelab.ui.AccionAjustesDeLaApp
+import dev.municipal.blelab.ui.InterruptorTema
 import dev.municipal.blelab.ui.KioscoAdaptable
 import dev.municipal.blelab.ui.MunicipalAction
-import dev.municipal.blelab.ui.MunicipalColors
 import dev.municipal.blelab.ui.QrCamera
 import dev.municipal.blelab.ui.PanelResultadoFichada
 import dev.municipal.blelab.ui.ResultadoFichada
@@ -63,6 +63,7 @@ import dev.municipal.blelab.ui.AvisoDeInterfaz
 import dev.municipal.blelab.ui.ColumnaMunicipal
 import dev.municipal.blelab.ui.MunicipalGlass
 import dev.municipal.blelab.ui.FaseEscaneo
+import dev.municipal.blelab.ui.TemaMunicipal
 import dev.municipal.blelab.ui.VentanaEscaneo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -219,20 +220,23 @@ fun ProductionAttendanceScreen(
             }
         }
     }
+    val colores = TemaMunicipal.colores
     val desplazamiento = rememberScrollState()
     val resultado = ResultadoFichada.productivo(action, identificadorIntento, records, falloDelIntento)
     LaunchedEffect(resultado) {
         if (resultado != null) desplazamiento.scrollTo(0)
     }
     ColumnaMunicipal(modifier, ancho = 680, desplazamiento = desplazamiento) {
+        Row(Modifier.fillMaxWidth()) { InterruptorTema() }
         Text(
             nombre?.let { "Te damos la bienvenida, $it" } ?: "Te damos la bienvenida",
+            color = colores.texto,
             style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() },
         )
         if (resultado != null) PanelResultadoFichada(resultado)
         if (avisoSesion != null) AvisoDeInterfaz(avisoSesion, Modifier.fillMaxWidth())
         if (falloDelIntento != null && missing(context, permissions).isNotEmpty()) AccionAjustesDeLaApp()
-        if (message.isNotEmpty()) Text(message, color = MunicipalColors.muted, style = MaterialTheme.typography.bodyLarge)
+        if (message.isNotEmpty()) Text(message, color = colores.secundario, style = MaterialTheme.typography.bodyLarge)
         MunicipalGlass(Modifier.fillMaxWidth(), refractarFondo = true) {
             AccionesDeFichada(!saving) { movimiento ->
                 action = movimiento
@@ -263,18 +267,19 @@ fun ProductionAttendanceScreen(
 @Composable
 internal fun TarjetaMarcacionesRecientes(registros: List<PendingCheckIn>, ahora: Long) {
     val recientes = remember(registros, ahora) { marcacionesRecientes(registros, ahora) }
+    val colores = TemaMunicipal.colores
     MunicipalGlass(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Marcaciones recientes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Text("Marcaciones recientes", color = colores.texto, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             if (recientes.isEmpty()) {
-                Text("Todavía no hay marcaciones en los últimos 7 días.", color = MunicipalColors.muted)
+                Text("Todavía no hay marcaciones en los últimos 7 días.", color = colores.secundario)
             }
             recientes.forEachIndexed { indice, registro ->
-                if (indice > 0) HorizontalDivider(color = MunicipalColors.muted.copy(alpha = 0.28f))
+                if (indice > 0) HorizontalDivider(color = colores.secundario.copy(alpha = 0.28f))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(registro.action.replaceFirstChar(Char::uppercaseChar), style = MaterialTheme.typography.titleMedium)
-                    Text(fechaVisible(requireNotNull(registro.fechaCaptura)), style = MaterialTheme.typography.bodyMedium)
-                    Text(registro.state.message, color = MunicipalColors.muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(registro.action.replaceFirstChar(Char::uppercaseChar), color = colores.texto, style = MaterialTheme.typography.titleMedium)
+                    Text(fechaVisible(requireNotNull(registro.fechaCaptura)), color = colores.texto, style = MaterialTheme.typography.bodyMedium)
+                    Text(registro.state.message, color = colores.secundario, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

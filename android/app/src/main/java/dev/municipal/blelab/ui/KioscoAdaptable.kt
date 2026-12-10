@@ -109,7 +109,7 @@ private fun EncabezadoKiosco(titulo: String) {
         Text(
             titulo,
             style = MaterialTheme.typography.titleLarge,
-            color = MunicipalColors.ink,
+            color = TemaMunicipal.colores.texto,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
     }
@@ -117,7 +117,8 @@ private fun EncabezadoKiosco(titulo: String) {
 
 @Composable
 private fun EstadoKiosco(activo: Boolean, balizaActiva: Boolean, segundosRestantes: Int?) {
-    val tono = if (balizaActiva) MunicipalColors.sky else MunicipalColors.muted
+    val colores = TemaMunicipal.colores
+    val tono = if (balizaActiva) colores.primario else colores.secundario
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -134,7 +135,7 @@ private fun EstadoKiosco(activo: Boolean, balizaActiva: Boolean, segundosRestant
             Text(
                 "Cambia en $segundosRestantes s",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MunicipalColors.muted,
+                color = colores.secundario,
                 modifier = Modifier.weight(1f, fill = false),
                 textAlign = TextAlign.End,
             )
@@ -153,7 +154,7 @@ private fun EspacioDelQr(texto: String?, activo: Boolean, modificador: Modifier)
             Text(
                 if (activo) "Preparando el código QR" else "Iniciá el kiosco para mostrar el QR.",
                 style = MaterialTheme.typography.bodyLarge,
-                color = MunicipalColors.muted,
+                color = TemaMunicipal.colores.secundario,
                 textAlign = TextAlign.Center,
             )
         }

@@ -1,8 +1,7 @@
 package dev.municipal.blelab.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -14,22 +13,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,9 +56,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
@@ -66,22 +72,25 @@ internal fun NavegacionAgente(
 ) {
     var muestraPerfil by rememberSaveable { mutableStateOf(false) }
     val estadoPantallas = rememberSaveableStateHolder()
-    Column(modificador) {
-        ContenedorPestanas(
-            muestraPerfil = muestraPerfil,
-            estadoPantallas = estadoPantallas,
-            inicio = inicio,
-            perfil = perfil,
-            modificador = Modifier.weight(1f).fillMaxWidth(),
-        )
-        BarraAgente(
-            muestraPerfil = muestraPerfil,
-            marcar = { muestraPerfil = false },
-            abrirPerfil = {
-                if (!muestraPerfil) alAbrirPerfil()
-                muestraPerfil = true
-            },
-        )
+    CompositionLocalProvider(LocalEspacioBarraInferior provides 96.dp) {
+        Box(modificador) {
+            ContenedorPestanas(
+                muestraPerfil = muestraPerfil,
+                estadoPantallas = estadoPantallas,
+                inicio = inicio,
+                perfil = perfil,
+                modificador = Modifier.fillMaxSize(),
+            )
+            BarraAgente(
+                muestraPerfil = muestraPerfil,
+                marcar = { muestraPerfil = false },
+                abrirPerfil = {
+                    if (!muestraPerfil) alAbrirPerfil()
+                    muestraPerfil = true
+                },
+                modificador = Modifier.align(Alignment.BottomCenter),
+            )
+        }
     }
 }
 
@@ -121,131 +130,190 @@ private fun ContenedorPestanas(
 }
 
 @Composable
-private fun BarraAgente(muestraPerfil: Boolean, marcar: () -> Unit, abrirPerfil: () -> Unit) {
+private fun BarraAgente(
+    muestraPerfil: Boolean,
+    marcar: () -> Unit,
+    abrirPerfil: () -> Unit,
+    modificador: Modifier = Modifier,
+) {
+    Box(
+        modificador.fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CapsulaLiquidGlass(
+            seleccionDerecha = muestraPerfil,
+            alElegirIzquierda = marcar,
+            alElegirDerecha = abrirPerfil,
+            anchoMaximo = 420.dp,
+            altoGota = 52.dp,
+            anchoMaximoGota = 176.dp,
+            margenHorizontalGota = 6.dp,
+            radioBorde = 32.dp,
+            rellenoInteriorHorizontal = 8.dp,
+            rellenoInteriorVertical = 4.dp,
+            modificador = Modifier.fillMaxWidth(),
+            opcionIzquierda = { tono ->
+                PestanaAgente("Marcar", Icons.Outlined.QrCodeScanner, !muestraPerfil, tono, marcar, Modifier.weight(1f))
+            },
+            opcionDerecha = { tono ->
+                PestanaAgente("Perfil", Icons.Outlined.Person, muestraPerfil, tono, abrirPerfil, Modifier.weight(1f))
+            },
+        )
+    }
+}
+
+@Composable
+internal fun InterruptorTema(modificador: Modifier = Modifier) {
+    val oscuro = TemaMunicipal.oscuro
+    val cambiar = TemaMunicipal.cambiarModo
+    CapsulaLiquidGlass(
+        seleccionDerecha = oscuro,
+        alElegirIzquierda = { cambiar(false) },
+        alElegirDerecha = { cambiar(true) },
+        anchoMaximo = 104.dp,
+        altoGota = 36.dp,
+        anchoMaximoGota = 46.dp,
+        margenHorizontalGota = 3.dp,
+        radioBorde = 22.dp,
+        rellenoInteriorHorizontal = 4.dp,
+        rellenoInteriorVertical = 2.dp,
+        modificador = modificador.width(104.dp),
+        opcionIzquierda = { tono ->
+            OpcionTema(
+                descripcion = "Modo claro",
+                icono = Icons.Outlined.LightMode,
+                seleccionada = !oscuro,
+                tono = tono,
+                alElegir = { cambiar(false) },
+                modificador = Modifier.weight(1f),
+            )
+        },
+        opcionDerecha = { tono ->
+            OpcionTema(
+                descripcion = "Modo oscuro",
+                icono = Icons.Outlined.DarkMode,
+                seleccionada = oscuro,
+                tono = tono,
+                alElegir = { cambiar(true) },
+                modificador = Modifier.weight(1f),
+            )
+        },
+    )
+}
+
+@Composable
+private fun CapsulaLiquidGlass(
+    seleccionDerecha: Boolean,
+    alElegirIzquierda: () -> Unit,
+    alElegirDerecha: () -> Unit,
+    anchoMaximo: Dp,
+    altoGota: Dp,
+    anchoMaximoGota: Dp,
+    margenHorizontalGota: Dp,
+    radioBorde: Dp,
+    rellenoInteriorHorizontal: Dp,
+    rellenoInteriorVertical: Dp,
+    modificador: Modifier = Modifier,
+    opcionIzquierda: @Composable RowScope.(Color) -> Unit,
+    opcionDerecha: @Composable RowScope.(Color) -> Unit,
+) {
     val capaBarra = recordarFondoOptico()
+    val oscuro = TemaMunicipal.oscuro
     val derechaAIzquierda = LocalLayoutDirection.current == LayoutDirection.Rtl
     val reducirMovimiento = LocalReduceMotion.current
-    val marcarActual by rememberUpdatedState(marcar)
-    val abrirPerfilActual by rememberUpdatedState(abrirPerfil)
-    val posicion = remember { Animatable(posicionGotaNavegacion(muestraPerfil, derechaAIzquierda)) }
-    val escalaX = remember { Animatable(1f) }
-    val escalaY = remember { Animatable(1f) }
-    val elevacion = remember { Animatable(2f) }
+    val izquierdaActual by rememberUpdatedState(alElegirIzquierda)
+    val derechaActual by rememberUpdatedState(alElegirDerecha)
+    val posicion = remember { Animatable(posicionGotaNavegacion(seleccionDerecha, derechaAIzquierda)) }
     var arrastrando by remember { mutableStateOf(false) }
     val corrutinas = rememberCoroutineScope()
 
-    LaunchedEffect(muestraPerfil, arrastrando, derechaAIzquierda, reducirMovimiento) {
+    val duracionTono = if (reducirMovimiento) 0 else 260
+    val tonoIzquierdo by animateColorAsState(
+        targetValue = colorSrgb(if (!seleccionDerecha) PaletaBarraClara.activo else PaletaBarraClara.inactivo),
+        animationSpec = tween(duracionTono),
+        label = "Tono opción izquierda",
+    )
+    val tonoDerecho by animateColorAsState(
+        targetValue = colorSrgb(if (seleccionDerecha) PaletaBarraClara.activo else PaletaBarraClara.inactivo),
+        animationSpec = tween(duracionTono),
+        label = "Tono opción derecha",
+    )
+
+    LaunchedEffect(seleccionDerecha, arrastrando, derechaAIzquierda, reducirMovimiento) {
         if (arrastrando) return@LaunchedEffect
-        val objetivo = posicionGotaNavegacion(muestraPerfil, derechaAIzquierda)
+        val objetivo = posicionGotaNavegacion(seleccionDerecha, derechaAIzquierda)
         if (reducirMovimiento) {
             posicion.snapTo(objetivo)
-            escalaX.snapTo(1f)
-            escalaY.snapTo(1f)
-            elevacion.snapTo(2f)
             return@LaunchedEffect
         }
-        val distancia = kotlin.math.abs(posicion.value - objetivo)
-        if (distancia < 0.001f && escalaX.value == 1f && escalaY.value == 1f) return@LaunchedEffect
-        val geometria = geometriaGotaNavegacion(activa = true, reducirMovimiento = false)
-        coroutineScope {
-            val expandirX = if (distancia > 0.05f) launch {
-                escalaX.animateTo(geometria.escalaX, tween(120, easing = FastOutSlowInEasing))
-            } else null
-            val expandirY = if (distancia > 0.05f) launch {
-                escalaY.animateTo(geometria.escalaY, tween(120, easing = FastOutSlowInEasing))
-            } else null
-            val elevar = if (distancia > 0.05f) launch { elevacion.animateTo(7f, tween(120)) } else null
-            val deslizar = launch {
-                posicion.animateTo(objetivo, tween(280, easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)))
-            }
-            deslizar.join()
-            expandirX?.cancel()
-            expandirY?.cancel()
-            elevar?.cancel()
-            val resorte = spring<Float>(dampingRatio = 0.68f, stiffness = 490f)
-            launch { escalaX.animateTo(1f, resorte) }
-            launch { escalaY.animateTo(1f, resorte) }
-            launch { elevacion.animateTo(2f, resorte) }
-        }
+        if (kotlin.math.abs(posicion.value - objetivo) < 0.001f) return@LaunchedEffect
+        posicion.animateTo(objetivo, spring(dampingRatio = 0.78f, stiffness = 260f))
     }
 
-    Box(
-        Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 12.dp),
+    BoxWithConstraints(
+        modificador.widthIn(max = anchoMaximo),
         contentAlignment = Alignment.Center,
     ) {
-        BoxWithConstraints(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+        val anchoPx = with(LocalDensity.current) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val anchoGota = (maxWidth / 2 - margenHorizontalGota * 2).coerceIn(36.dp, anchoMaximoGota)
+        val formaBarra = RoundedCornerShape(radioBorde)
+        val bordeColor = if (oscuro) colorSrgb(PaletaBarraClara.borde).copy(alpha = 0.65f) else Color(0xFFE2E8F0)
+        val sombraAmbiente = if (oscuro) Color(0x40000B1C) else Color(0x2A0F172A)
+        val sombraPunto = if (oscuro) Color(0x55000B1C) else Color(0x3D0F172A)
+        val elevacionBarra = if (oscuro) 10.dp else 12.dp
+        val gota: @Composable () -> Unit = {
+            LenteGotaBarra(
+                modificador = Modifier.size(anchoGota, altoGota),
+                barra = capaBarra,
+                desplazamiento = { Offset(anchoPx * (posicion.value - 0.5f), 0f) },
+                escalaX = { deformacionGotaPorVelocidad(posicion.velocity, arrastrando, reducirMovimiento).escalaX },
+                escalaY = { deformacionGotaPorVelocidad(posicion.velocity, arrastrando, reducirMovimiento).escalaY },
+                elevacion = {
+                    val escala = deformacionGotaPorVelocidad(posicion.velocity, arrastrando, reducirMovimiento).escalaX
+                    2f + 5f * ((escala - 1f) / 0.18f).coerceIn(0f, 1f)
+                },
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .pointerInput(anchoPx, derechaAIzquierda) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { arrastrando = true },
+                        onHorizontalDrag = { cambio, delta ->
+                            cambio.consume()
+                            corrutinas.launch {
+                                posicion.snapTo((posicion.value + delta / anchoPx).coerceIn(0.20f, 0.80f))
+                            }
+                        },
+                        onDragEnd = {
+                            val elegirDerecha = pestanaDestinoDeArrastre(posicion.value, derechaAIzquierda)
+                            if (elegirDerecha) derechaActual() else izquierdaActual()
+                            arrastrando = false
+                        },
+                        onDragCancel = { arrastrando = false },
+                    )
+                }
+                .shadow(
+                    elevation = elevacionBarra,
+                    shape = formaBarra,
+                    ambientColor = sombraAmbiente,
+                    spotColor = sombraPunto,
+                )
+                .registrarFondoOptico(capaBarra)
+                .background(colorSrgb(PaletaBarraClara.fondo), formaBarra)
+                .border(1.dp, bordeColor, formaBarra),
             contentAlignment = Alignment.Center,
         ) {
-            val anchoPx = with(LocalDensity.current) { maxWidth.toPx() }.coerceAtLeast(1f)
-            val anchoGota = (maxWidth / 2 - 12.dp).coerceIn(92.dp, 168.dp)
-            val formaBarra = RoundedCornerShape(32.dp)
-            val gota: @Composable () -> Unit = {
-                LenteGotaBarra(
-                    modificador = Modifier.size(anchoGota, 52.dp),
-                    barra = capaBarra,
-                    desplazamiento = { Offset(anchoPx * (posicion.value - 0.5f), 0f) },
-                    escalaX = { escalaX.value },
-                    escalaY = { escalaY.value },
-                    elevacion = { elevacion.value },
-                )
-            }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .pointerInput(anchoPx, derechaAIzquierda, reducirMovimiento) {
-                        detectHorizontalDragGestures(
-                            onDragStart = {
-                                arrastrando = true
-                                val geometria = geometriaGotaNavegacion(activa = true, reducirMovimiento = reducirMovimiento)
-                                corrutinas.launch {
-                                    if (reducirMovimiento) {
-                                        escalaX.snapTo(geometria.escalaX)
-                                        escalaY.snapTo(geometria.escalaY)
-                                    } else {
-                                        launch { escalaX.animateTo(geometria.escalaX, tween(120, easing = FastOutSlowInEasing)) }
-                                        launch { escalaY.animateTo(geometria.escalaY, tween(120, easing = FastOutSlowInEasing)) }
-                                        launch { elevacion.animateTo(7f, tween(120)) }
-                                    }
-                                }
-                            },
-                            onHorizontalDrag = { cambio, delta ->
-                                cambio.consume()
-                                corrutinas.launch {
-                                    posicion.snapTo((posicion.value + delta / anchoPx).coerceIn(0.20f, 0.80f))
-                                }
-                            },
-                            onDragEnd = {
-                                val irAPerfil = pestanaDestinoDeArrastre(posicion.value, derechaAIzquierda)
-                                if (irAPerfil) abrirPerfilActual() else marcarActual()
-                                arrastrando = false
-                            },
-                            onDragCancel = {
-                                arrastrando = false
-                            },
-                        )
-                    }
-                    .shadow(
-                        elevation = 10.dp,
-                        shape = formaBarra,
-                        ambientColor = Color(0x40000B1C),
-                        spotColor = Color(0x55000B1C),
-                    )
-                    .registrarFondoOptico(capaBarra)
-                    .background(colorSrgb(PaletaBarraClara.fondo), formaBarra)
-                    .border(1.dp, colorSrgb(PaletaBarraClara.borde).copy(alpha = 0.65f), formaBarra),
-                contentAlignment = Alignment.Center,
+            if (capaBarra == null) gota()
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = rellenoInteriorHorizontal, vertical = rellenoInteriorVertical).selectableGroup(),
             ) {
-                if (capaBarra == null) gota()
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).selectableGroup(),
-                ) {
-                    PestanaAgente("Marcar", Icons.Outlined.QrCodeScanner, !muestraPerfil, marcar, Modifier.weight(1f))
-                    PestanaAgente("Perfil", Icons.Outlined.Person, muestraPerfil, abrirPerfil, Modifier.weight(1f))
-                }
+                opcionIzquierda(tonoIzquierdo)
+                opcionDerecha(tonoDerecho)
             }
-            if (capaBarra != null) gota()
         }
+        if (capaBarra != null) gota()
     }
 }
 
@@ -254,11 +322,11 @@ private fun PestanaAgente(
     nombre: String,
     icono: ImageVector,
     seleccionada: Boolean,
+    tono: Color,
     seleccionar: () -> Unit,
     modificador: Modifier,
 ) {
     val interacciones = remember { MutableInteractionSource() }
-    val tono = colorSrgb(if (seleccionada) PaletaBarraClara.activo else PaletaBarraClara.inactivo)
     Column(
         modificador
             .heightIn(min = 58.dp)
@@ -275,5 +343,32 @@ private fun PestanaAgente(
     ) {
         Icon(icono, contentDescription = null, tint = tono, modifier = Modifier.size(22.dp))
         Text(nombre, color = tono, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun OpcionTema(
+    descripcion: String,
+    icono: ImageVector,
+    seleccionada: Boolean,
+    tono: Color,
+    alElegir: () -> Unit,
+    modificador: Modifier,
+) {
+    val interacciones = remember { MutableInteractionSource() }
+    Box(
+        modificador
+            .heightIn(min = 44.dp)
+            .semantics { contentDescription = descripcion }
+            .selectable(
+                selected = seleccionada,
+                interactionSource = interacciones,
+                indication = null,
+                role = Role.Tab,
+                onClick = alElegir,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icono, contentDescription = null, tint = tono, modifier = Modifier.size(18.dp))
     }
 }
