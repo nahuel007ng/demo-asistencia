@@ -13,7 +13,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color as ColorCompose
 import androidx.compose.ui.platform.ComposeView
 import dev.municipal.blelab.core.LabPermissions
 import dev.municipal.blelab.core.ProductionCapture
@@ -48,10 +51,9 @@ import dev.municipal.blelab.production.fechaVisible
 import dev.municipal.blelab.ui.FaseEscaneo
 import dev.municipal.blelab.ui.LocalReduceMotion
 import dev.municipal.blelab.ui.MunicipalAction
-import dev.municipal.blelab.ui.MunicipalColors
 import dev.municipal.blelab.ui.MunicipalTheme
 import dev.municipal.blelab.ui.NavegacionAgente
-import dev.municipal.blelab.ui.PaletaOscura
+import dev.municipal.blelab.ui.FondoCristal
 import dev.municipal.blelab.ui.PantallaCargaMunicipal
 import dev.municipal.blelab.ui.PantallaPerfil
 import dev.municipal.blelab.ui.VentanaEscaneo
@@ -71,7 +73,7 @@ class VerificacionMarcaciones : Instrumentation() {
     override fun onStart() {
         ejecutar("inicioHistorialYEscaneo", 1, ::verificar)
         ejecutar("perfilDelAgenteYDemostracion", 2, ::verificarPerfil)
-        ejecutar("hundimientoDelBoton", 3, ::verificarHundimiento)
+        ejecutar("refraccionDelBoton", 3, ::verificarRefraccion)
         finish(Activity.RESULT_OK, Bundle())
     }
 
@@ -94,29 +96,33 @@ class VerificacionMarcaciones : Instrumentation() {
         }
     }
 
-    private fun verificarHundimiento() {
+    private fun verificarRefraccion() {
         val actividad = startActivitySync(Intent(targetContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
         montar(actividad, reducirMovimiento = false) {
             var activaciones by remember { mutableStateOf(0) }
-            Box(Modifier.fillMaxSize().background(MunicipalColors.surface).safeDrawingPadding(),
-                contentAlignment = Alignment.Center) {
-                MunicipalAction("Activaciones $activaciones", { activaciones++ }, Modifier.fillMaxWidth(0.8f))
+            FondoCristal(Modifier.fillMaxSize().safeDrawingPadding(), fondo = { capa ->
+                Canvas(capa) {
+                    drawRect(if (activaciones == 0) ColorCompose(0xFF294D69) else ColorCompose(0xFF297D3C))
+                    drawRect(ColorCompose(0xFFBE532E), Offset(size.width * 0.60f, 0f), Size(size.width * 0.40f, size.height))
+                }
+            }) {
+                MunicipalAction("Activaciones $activaciones", { activaciones++ }, Modifier.align(Alignment.Center).fillMaxWidth(0.8f))
             }
         }
 
         val control = generateSequence(esperar("Activaciones 0")) { it.parent }.first { it.isClickable }
         val area = Rect().also(control::getBoundsInScreen)
-        val xBorde = area.left + (3 * targetContext.resources.displayMetrics.density).toInt()
-        fun comprobarBorde(mensaje: String, nombre: String? = null, coincide: (Int) -> Boolean): Int {
+        val x = area.centerX() + (area.width() * 0.14f).toInt()
+        val y = area.centerY() + area.height() / 3
+        fun comprobarFondo(mensaje: String, nombre: String? = null, coincide: (Int, Int) -> Boolean) {
             val limite = SystemClock.elapsedRealtime() + 2_000
             do {
                 val captura = checkNotNull(uiAutomation.takeScreenshot())
                 try {
-                    val azul = Color.blue(captura.getPixel(xBorde, area.centerY()))
-                    if (coincide(azul)) {
+                    if (coincide(captura.getPixel(x, y), captura.getPixel(x, area.top - 12))) {
                         if (nombre != null) guardarCaptura(nombre, captura)
-                        return azul
+                        return
                     }
                 } finally {
                     captura.recycle()
@@ -125,6 +131,7 @@ class VerificacionMarcaciones : Instrumentation() {
             } while (SystemClock.elapsedRealtime() < limite)
             error(mensaje)
         }
+
         fun tocarBoton(inicio: Long, accion: Int) {
             val evento = MotionEvent.obtain(inicio, SystemClock.uptimeMillis(), accion, area.exactCenterX(), area.exactCenterY(), 0)
             evento.source = InputDevice.SOURCE_TOUCHSCREEN
@@ -135,25 +142,24 @@ class VerificacionMarcaciones : Instrumentation() {
             }
         }
 
-        val reposo = comprobarBorde("No se dibujó el botón en reposo", "boton-cristal-reposo") { azul ->
-            azul >= (PaletaOscura.superficie and 255) + 14
+        if (Build.VERSION.SDK_INT >= 33) {
+            comprobarFondo("El fondo no se refractó dentro del botón", "refraccion-del-fondo") { dentro, fuera ->
+                Color.red(dentro) < 105 && Color.red(fuera) > 155
+            }
         }
         val inicio = SystemClock.uptimeMillis()
         tocarBoton(inicio, MotionEvent.ACTION_DOWN)
-        try {
-            SystemClock.sleep(220)
-            comprobarBorde("El borde del botón no se retrajo al presionar", "boton-cristal-presionado") { azul ->
-                reposo - azul >= 14
-            }
-        } finally {
-            tocarBoton(inicio, MotionEvent.ACTION_CANCEL)
-        }
+        tocarBoton(inicio, MotionEvent.ACTION_CANCEL)
         esperar("Activaciones 0")
-        comprobarBorde("El botón no recuperó su relieve") { azul -> kotlin.math.abs(reposo - azul) <= 3 }
         val pulsacion = SystemClock.uptimeMillis()
         tocarBoton(pulsacion, MotionEvent.ACTION_DOWN)
         tocarBoton(pulsacion, MotionEvent.ACTION_UP)
         esperar("Activaciones 1")
+        if (Build.VERSION.SDK_INT >= 33) {
+            comprobarFondo("El vidrio no tomó el nuevo color del fondo", "refraccion-fondo-actualizado") { dentro, fuera ->
+                Color.green(dentro) > Color.green(fuera) + 22 && Color.red(dentro) < 105
+            }
+        }
         runOnMainSync { actividad.finish() }
     }
 

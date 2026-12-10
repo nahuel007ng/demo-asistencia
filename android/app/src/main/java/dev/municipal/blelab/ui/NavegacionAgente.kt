@@ -1,15 +1,25 @@
 package dev.municipal.blelab.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,7 +27,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun NavegacionAgente(
@@ -32,14 +47,54 @@ internal fun NavegacionAgente(
                 if (muestraPerfil) perfil(Modifier.fillMaxSize()) else inicio(Modifier.fillMaxSize())
             }
         }
-        NavigationBar {
-            NavigationBarItem(selected = !muestraPerfil, onClick = { muestraPerfil = false },
-                icon = { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null) }, label = { Text("Marcar") })
-            NavigationBarItem(selected = muestraPerfil, onClick = {
-                if (!muestraPerfil) alAbrirPerfil()
-                muestraPerfil = true
-            },
-                icon = { Icon(Icons.Outlined.Person, contentDescription = null) }, label = { Text("Perfil") })
+        BarraAgente(muestraPerfil, marcar = { muestraPerfil = false }, abrirPerfil = {
+            if (!muestraPerfil) alAbrirPerfil()
+            muestraPerfil = true
+        })
+    }
+}
+
+@Composable
+private fun BarraAgente(muestraPerfil: Boolean, marcar: () -> Unit, abrirPerfil: () -> Unit) {
+    val fondo = recordarFondoOptico()
+    val centro by animateFloatAsState(
+        if (muestraPerfil) 0.75f else 0.25f,
+        animationSpec = tween(if (LocalReduceMotion.current) 0 else 300),
+        label = "Posición de la lente",
+    )
+    BoxWithConstraints(Modifier.fillMaxWidth().background(MunicipalColors.surface)) {
+        val ancho = maxWidth
+        val anchoLente = 70.dp.coerceAtMost(ancho / 2)
+        val lente: @Composable () -> Unit = {
+            LenteCristal(
+                Modifier.offset { IntOffset((ancho * centro - anchoLente / 2).roundToPx(), 6.dp.roundToPx()) }
+                    .size(anchoLente, 36.dp),
+                fondo, ampliacion = 0.31f, reflejo = 0.09f,
+            )
         }
+        if (fondo == null) lente()
+        val superficie = if (fondo == null) Modifier else Modifier.background(MunicipalColors.surface)
+        Row(Modifier.fillMaxWidth().registrarFondoOptico(fondo).then(superficie).selectableGroup()) {
+            PestanaAgente("Marcar", Icons.Outlined.QrCodeScanner, !muestraPerfil, marcar, Modifier.weight(1f))
+            PestanaAgente("Perfil", Icons.Outlined.Person, muestraPerfil, abrirPerfil, Modifier.weight(1f))
+        }
+        if (fondo != null) lente()
+    }
+}
+
+@Composable
+private fun PestanaAgente(
+    nombre: String, icono: ImageVector, seleccionada: Boolean, seleccionar: () -> Unit, modificador: Modifier,
+) {
+    Column(
+        modificador.heightIn(min = 70.dp).selectable(selected = seleccionada, role = Role.Tab, onClick = seleccionar)
+            .padding(top = 6.dp, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+            Icon(icono, contentDescription = null, tint = MunicipalColors.ink, modifier = Modifier.size(23.dp))
+        }
+        Text(nombre, color = if (seleccionada) MunicipalColors.ink else MunicipalColors.muted,
+            style = MaterialTheme.typography.labelMedium)
     }
 }

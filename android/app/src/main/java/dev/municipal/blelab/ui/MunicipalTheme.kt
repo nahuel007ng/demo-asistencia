@@ -145,7 +145,9 @@ fun MunicipalTheme(content: @Composable () -> Unit) {
         }
     }
     MaterialTheme(colorScheme = esquemaMunicipal, typography = MunicipalTypography) {
-        Surface(Modifier.fillMaxSize(), color = MunicipalColors.background, contentColor = MunicipalColors.ink, content = content)
+        Surface(Modifier.fillMaxSize(), color = MunicipalColors.background, contentColor = MunicipalColors.ink) {
+            FondoCristal(Modifier.fillMaxSize(), fondo = { MunicipalBackdrop(it) }) { content() }
+        }
     }
 }
 
@@ -230,12 +232,9 @@ fun MunicipalGlass(
     shape: RoundedCornerShape = RoundedCornerShape(24.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(
-        modifier
-            .background(MunicipalColors.surface, shape)
-            .border(1.dp, MunicipalColors.sky.copy(alpha = 0.25f), shape),
-        content = content,
-    )
+    FondoCristal(modifier, fondo = { lienzo ->
+        Box(lienzo.background(MunicipalColors.surface, shape).border(1.dp, MunicipalColors.sky.copy(alpha = 0.25f), shape))
+    }, contenido = content)
 }
 
 @Composable

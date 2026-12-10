@@ -45,7 +45,6 @@ fun LabApp(
     var herramienta by rememberSaveable { mutableStateOf<HerramientaDePrueba?>(null) }
     BackHandler(enabled = herramienta != null) { herramienta = null }
     Box(Modifier.fillMaxSize()) {
-        MunicipalBackdrop(Modifier.matchParentSize())
         val pantalla = Modifier.fillMaxSize().safeDrawingPadding()
         if (herramienta == null) {
             NavegacionAgente(pantalla, inicio = { modificador ->

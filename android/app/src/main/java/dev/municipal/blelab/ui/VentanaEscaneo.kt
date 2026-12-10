@@ -62,35 +62,37 @@ internal fun VentanaEscaneo(
         onDismissRequest = if (fase == FaseEscaneo.LEYENDO) cancelar else cerrar,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(MunicipalColors.background), contentAlignment = Alignment.TopCenter) {
-            val apaisada = maxWidth >= 620.dp && maxHeight < maxWidth * 0.75f
-            val alturaCamara = (maxHeight * if (apaisada) 0.84f else 0.57f).coerceIn(120.dp, 400.dp)
-            val disposicion = Modifier.widthIn(max = if (apaisada) 860.dp else 520.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState()).padding(16.dp)
-            val controles: @Composable (Modifier) -> Unit = { modificador ->
-                Column(modificador, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        fase.mensaje, style = MaterialTheme.typography.titleLarge, color = MunicipalColors.ink,
-                        modifier = Modifier.semantics {
-                            heading()
-                            liveRegion = LiveRegionMode.Polite
-                        },
-                    )
-                    if (fase == FaseEscaneo.LEYENDO) {
-                        detalle()
-                        MunicipalAction("Cancelar", cancelar, Modifier.fillMaxWidth(), borde = true)
+        FondoCristal(Modifier.fillMaxSize(), fondo = { MunicipalBackdrop(it) }) {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                val apaisada = maxWidth >= 620.dp && maxHeight < maxWidth * 0.75f
+                val alturaCamara = (maxHeight * if (apaisada) 0.84f else 0.57f).coerceIn(120.dp, 400.dp)
+                val disposicion = Modifier.widthIn(max = if (apaisada) 860.dp else 520.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(16.dp)
+                val controles: @Composable (Modifier) -> Unit = { modificador ->
+                    Column(modificador, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            fase.mensaje, style = MaterialTheme.typography.titleLarge, color = MunicipalColors.ink,
+                            modifier = Modifier.semantics {
+                                heading()
+                                liveRegion = LiveRegionMode.Polite
+                            },
+                        )
+                        if (fase == FaseEscaneo.LEYENDO) {
+                            detalle()
+                            MunicipalAction("Cancelar", cancelar, Modifier.fillMaxWidth(), borde = true)
+                        }
                     }
                 }
-            }
-            if (apaisada) {
-                Row(disposicion, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    RecuadroEscaneo(fase, camara, Modifier.weight(1.2f).height(alturaCamara))
-                    controles(Modifier.weight(1f))
-                }
-            } else {
-                Column(disposicion, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    RecuadroEscaneo(fase, camara, Modifier.fillMaxWidth().height(alturaCamara))
-                    controles(Modifier.fillMaxWidth())
+                if (apaisada) {
+                    Row(disposicion, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        RecuadroEscaneo(fase, camara, Modifier.weight(1.2f).height(alturaCamara))
+                        controles(Modifier.weight(1f))
+                    }
+                } else {
+                    Column(disposicion, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        RecuadroEscaneo(fase, camara, Modifier.fillMaxWidth().height(alturaCamara))
+                        controles(Modifier.fillMaxWidth())
+                    }
                 }
             }
         }
