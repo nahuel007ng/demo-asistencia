@@ -2,6 +2,7 @@ package dev.municipal.blelab.ui
 
 import dev.municipal.blelab.production.DiaPerfil
 import dev.municipal.blelab.production.EstadoAsistencia
+import dev.municipal.blelab.production.MesPerfil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,18 +11,51 @@ import java.io.File
 
 class IdentidadVisualTest {
 
-    @Test fun elBotonPierdeRelieveAlPresionarYRespetaElMovimientoReducido() {
-        val reposo = relieveBoton(0f, reducirMovimiento = false)
-        val presionado = relieveBoton(1f, reducirMovimiento = false)
-        val reducido = relieveBoton(1f, reducirMovimiento = true)
-        assertEquals(1f, reposo.escala)
-        assertEquals(0f, reposo.descenso)
-        assertTrue(presionado.escala < reposo.escala)
-        assertTrue(presionado.descenso > reposo.descenso)
-        assertTrue(presionado.sombra < reposo.sombra)
-        assertEquals(reposo.escala, reducido.escala)
-        assertEquals(reposo.descenso, reducido.descenso)
-        assertEquals(presionado.sombra, reducido.sombra)
+    @Test fun elBotonGlassSeExpandeAlPresionarSeEstiraAlArrastrarYRespetaMovimientoReducido() {
+        val reposo = deformacionBotonCristal(0f, 0f, 0f, 300f, 52f, 1f, reducirMovimiento = false)
+        val presionado = deformacionBotonCristal(1f, 0f, 0f, 300f, 52f, 1f, reducirMovimiento = false)
+        val arrastrado = deformacionBotonCristal(1f, 80f, 0f, 300f, 52f, 1f, reducirMovimiento = false)
+        val reducido = deformacionBotonCristal(1f, 80f, 20f, 300f, 52f, 1f, reducirMovimiento = true)
+        assertEquals(1f, reposo.escalaX, 0.0001f)
+        assertEquals(1f, reposo.escalaY, 0.0001f)
+        assertEquals(0f, reposo.traslacionX, 0.0001f)
+        assertEquals(0f, reposo.traslacionY, 0.0001f)
+        assertTrue(presionado.escalaX > 1f)
+        assertTrue(presionado.escalaY > 1f)
+        assertTrue((presionado.escalaX - 1f) * 300f <= 6.01f)
+        assertTrue(arrastrado.traslacionX in 0.1f..10f)
+        assertTrue(arrastrado.escalaX > arrastrado.escalaY)
+        assertEquals(1f, reducido.escalaX, 0.0001f)
+        assertEquals(1f, reducido.escalaY, 0.0001f)
+        assertEquals(0f, reducido.traslacionX, 0.0001f)
+        assertEquals(0f, reducido.traslacionY, 0.0001f)
+    }
+
+    @Test fun laBandaElasticaRespondeDeFormaAsintoticaYSimetrica() {
+        assertEquals(0f, bandaElastica(0f, 10f), 0.0001f)
+        val corto = bandaElastica(2f, 10f)
+        val largo = bandaElastica(500f, 10f)
+        assertTrue(corto in 0.8f..1.2f)
+        assertTrue(largo > 9f && largo < 10f)
+        assertEquals(-corto, bandaElastica(-2f, 10f), 0.0001f)
+    }
+
+    @Test fun elCentroDeCadaOpcionDescuentaRellenoYSeparacion() {
+        val ancho = anchoOpcionEnPista(2, 300f, 12f, 12f)
+        assertEquals(132f, ancho, 0.001f)
+        assertEquals(78f, centroOpcionEnPista(0, 2, 300f, 12f, 12f, derechaAIzquierda = false), 0.001f)
+        assertEquals(222f, centroOpcionEnPista(1, 2, 300f, 12f, 12f, derechaAIzquierda = false), 0.001f)
+        assertEquals(222f, centroOpcionEnPista(0, 2, 300f, 12f, 12f, derechaAIzquierda = true), 0.001f)
+        assertEquals(78f, centroOpcionEnPista(1, 2, 300f, 12f, 12f, derechaAIzquierda = true), 0.001f)
+    }
+
+    @Test fun losIconosYTamanosOpticosCompensanAsimetrias() {
+        assertEquals(DesfaseOptico(1.0f, -0.5f), DesfaseOpticoIcono.LUNA)
+        assertEquals(DesfaseOptico(0f, 0f), DesfaseOpticoIcono.SOL)
+        assertEquals(DesfaseOptico(-0.75f, 0f), DesfaseOpticoIcono.VOLVER)
+        assertEquals(15f, TamanoIconoPestana.QR, 0.001f)
+        assertEquals(18f, TamanoIconoPestana.PERFIL, 0.001f)
+        assertEquals(16f, TamanoIconoPestana.TEXTO_SP, 0.001f)
     }
 
     @Test fun elCalendarioConservaLosColoresDeEventosSimultaneos() {
@@ -85,33 +119,43 @@ class IdentidadVisualTest {
         assertEquals(PaletaOscura.primario, colorResultado(TonoResultado.AVISO))
     }
 
-    @Test fun laBarraBlancaTieneContrasteParaPestanasActivaEInactiva() {
-        assertEquals(0xFFFFFF, PaletaBarraClara.fondo)
-        assertTrue(contrasteSrgb(PaletaBarraClara.activo, PaletaBarraClara.fondo) >= 4.5)
-        assertTrue(contrasteSrgb(PaletaBarraClara.inactivo, PaletaBarraClara.fondo) >= 4.5)
+    @Test fun laPaletaGlassTabsTieneContrasteEnModoClaroYOscuro() {
+        val pares = listOf(
+            PaletaGlassTabs.activoClaro to PaletaGlassTabs.pastillaClara,
+            PaletaGlassTabs.inactivoClaro to PaletaGlassTabs.pastillaClara,
+            PaletaGlassTabs.activoClaro to PaletaGlassTabs.pistaClara,
+            PaletaGlassTabs.inactivoClaro to PaletaGlassTabs.pistaClara,
+            PaletaGlassTabs.activoOscuro to PaletaGlassTabs.pastillaOscura,
+            PaletaGlassTabs.inactivoOscuro to PaletaGlassTabs.pastillaOscura,
+            PaletaGlassTabs.activoOscuro to PaletaGlassTabs.pistaOscura,
+            PaletaGlassTabs.inactivoOscuro to PaletaGlassTabs.pistaOscura,
+        )
+        assertTrue(pares.all { (texto, fondo) -> contrasteSrgb(texto, fondo) >= 4.5 })
     }
 
-    @Test fun laGotaDeNavegacionSeExpandeAlViajarYRespetaMovimientoReducido() {
-        val reposo = geometriaGotaNavegacion(activa = false, reducirMovimiento = false)
-        val viaje = geometriaGotaNavegacion(activa = true, reducirMovimiento = false)
-        val reducido = geometriaGotaNavegacion(activa = true, reducirMovimiento = true)
-        assertEquals(1f, reposo.escalaX)
-        assertEquals(1f, reposo.escalaY)
-        assertTrue(viaje.escalaX > 1.15f)
-        assertTrue(viaje.escalaY > 1.20f)
-        assertEquals(1f, reducido.escalaX)
-        assertEquals(1f, reducido.escalaY)
+    @Test fun laLenteGlassTabsSeHinchaAlViajarYRespetaMovimientoReducido() {
+        val reposo = geometriaLenteTabs(progresoApertura = 0f, reducirMovimiento = false)
+        val viaje = geometriaLenteTabs(progresoApertura = 1f, reducirMovimiento = false)
+        val reducido = geometriaLenteTabs(progresoApertura = 1f, reducirMovimiento = true)
+        assertEquals(GeometriaGota(1f, 1f), reposo)
+        assertEquals(1.12f, viaje.escalaX, 0.001f)
+        assertEquals(1.35f, viaje.escalaY, 0.001f)
+        assertEquals(GeometriaGota(1f, 1f), reducido)
     }
 
-    @Test fun laPosicionYElDestinoDeLaGotaRespetanLaDireccionDeLectura() {
-        assertEquals(0.25f, posicionGotaNavegacion(muestraPerfil = false, derechaAIzquierda = false))
-        assertEquals(0.75f, posicionGotaNavegacion(muestraPerfil = true, derechaAIzquierda = false))
-        assertEquals(0.75f, posicionGotaNavegacion(muestraPerfil = false, derechaAIzquierda = true))
-        assertEquals(0.25f, posicionGotaNavegacion(muestraPerfil = true, derechaAIzquierda = true))
+    @Test fun elDestinoDeArrastreRespetaLaDireccionDeLectura() {
         assertEquals(false, pestanaDestinoDeArrastre(0.3f, derechaAIzquierda = false))
         assertEquals(true, pestanaDestinoDeArrastre(0.7f, derechaAIzquierda = false))
         assertEquals(true, pestanaDestinoDeArrastre(0.3f, derechaAIzquierda = true))
         assertEquals(false, pestanaDestinoDeArrastre(0.7f, derechaAIzquierda = true))
+    }
+
+    @Test fun losBotonesTenidosEnCelesteYNaranjaMantienenContraste() {
+        assertEquals(MaterialCristal.TENIDO, TonoBotonCristal.PRIMARIO.material)
+        assertEquals(MaterialCristal.TENIDO, TonoBotonCristal.ACENTO.material)
+        assertEquals(MaterialCristal.CLARO, TonoBotonCristal.CLARO.material)
+        assertTrue(contrasteSrgb(PaletaOscura.superficie, PaletaOscura.primario) >= 4.5)
+        assertTrue(contrasteSrgb(PaletaOscura.superficie, PaletaOscura.acento) >= 4.5)
     }
 
     @Test fun laPaletaClaraCumpleBrandingYContraste() {
@@ -140,16 +184,9 @@ class IdentidadVisualTest {
         assertEquals(PaletaClara.primario, esquemaMunicipal(oscuro = false).primary.toArgb() and 0xffffff)
     }
 
-    @Test fun laDeformacionFluidaRespondeALaVelocidadYRespetaMovimientoReducido() {
-        val reposo = deformacionGotaPorVelocidad(0f, arrastrando = false, reducirMovimiento = false)
-        val impulso = deformacionGotaPorVelocidad(2.5f, arrastrando = false, reducirMovimiento = false)
-        val arrastre = deformacionGotaPorVelocidad(0f, arrastrando = true, reducirMovimiento = false)
-        val reducido = deformacionGotaPorVelocidad(3f, arrastrando = true, reducirMovimiento = true)
-        assertEquals(GeometriaGota(1f, 1f), reposo)
-        assertTrue(impulso.escalaX > 1.10f)
-        assertTrue(impulso.escalaY > 1.08f)
-        assertTrue(arrastre.escalaX > 1.10f)
-        assertTrue(arrastre.escalaY > 1.10f)
-        assertEquals(GeometriaGota(1f, 1f), reducido)
+    @Test fun losMesesParaPrecargarIncluyenSoloVecinosValidos() {
+        assertEquals(listOf(MesPerfil(2026, 2)), mesesParaPrecargar(MesPerfil(2026, 1)))
+        assertEquals(listOf(MesPerfil(2026, 11)), mesesParaPrecargar(MesPerfil(2026, 12)))
+        assertEquals(listOf(MesPerfil(2026, 5), MesPerfil(2026, 7)), mesesParaPrecargar(MesPerfil(2026, 6)))
     }
 }

@@ -2,7 +2,11 @@ package dev.municipal.blelab.ui
 
 import dev.municipal.blelab.production.DiaPerfil
 import dev.municipal.blelab.production.EstadoAsistencia
+import dev.municipal.blelab.production.MesPerfil
+import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.sign
+import kotlin.math.sqrt
 
 internal object PaletaOscura {
     const val fondo = 0x002454
@@ -133,3 +137,111 @@ internal fun deformacionGotaPorVelocidad(
 
 internal fun pestanaDestinoDeArrastre(fraccion: Float, derechaAIzquierda: Boolean): Boolean =
     (fraccion >= 0.5f).xor(derechaAIzquierda)
+
+internal data class DesfaseOptico(val xDp: Float, val yDp: Float)
+
+internal object DesfaseOpticoIcono {
+    val SOL = DesfaseOptico(0f, 0f)
+    val LUNA = DesfaseOptico(1.0f, -0.5f)
+    val VOLVER = DesfaseOptico(-0.75f, 0f)
+}
+
+internal object TamanoIconoPestana {
+    const val QR = 15f
+    const val PERFIL = 18f
+    const val TEXTO_SP = 16f
+}
+
+internal object PaletaGlassTabs {
+    const val pistaClara = 0xF1F3F5
+    const val pastillaClara = 0xFFFFFF
+    const val activoClaro = PaletaClara.texto
+    const val inactivoClaro = 0x526071
+    const val pistaOscura = 0x0B2D5B
+    const val pastillaOscura = 0x163864
+    const val activoOscuro = PaletaOscura.texto
+    const val inactivoOscuro = PaletaOscura.secundario
+}
+
+internal fun anchoOpcionEnPista(
+    totalOpciones: Int,
+    anchoTotalPx: Float,
+    rellenoPx: Float,
+    separacionPx: Float,
+): Float = ((anchoTotalPx - 2f * rellenoPx - separacionPx * (totalOpciones - 1)) / totalOpciones).coerceAtLeast(1f)
+
+internal fun centroOpcionEnPista(
+    indice: Int,
+    totalOpciones: Int,
+    anchoTotalPx: Float,
+    rellenoPx: Float,
+    separacionPx: Float,
+    derechaAIzquierda: Boolean,
+): Float {
+    val anchoOpcion = anchoOpcionEnPista(totalOpciones, anchoTotalPx, rellenoPx, separacionPx)
+    val indiceVisual = if (derechaAIzquierda) totalOpciones - 1 - indice else indice
+    return rellenoPx + indiceVisual * (anchoOpcion + separacionPx) + anchoOpcion / 2f
+}
+
+internal fun geometriaLenteTabs(progresoApertura: Float, reducirMovimiento: Boolean): GeometriaGota {
+    if (reducirMovimiento) return GeometriaGota(1f, 1f)
+    val t = progresoApertura.coerceIn(0f, 1f)
+    return GeometriaGota(escalaX = 1f + 0.12f * t, escalaY = 1f + 0.35f * t)
+}
+
+internal enum class MaterialCristal { CLARO, TENIDO }
+
+internal enum class TonoBotonCristal(val material: MaterialCristal) {
+    PRIMARIO(MaterialCristal.TENIDO),
+    ACENTO(MaterialCristal.TENIDO),
+    CLARO(MaterialCristal.CLARO),
+}
+
+internal data class DeformacionBotonCristal(
+    val escalaX: Float,
+    val escalaY: Float,
+    val traslacionX: Float,
+    val traslacionY: Float,
+    val sombra: Float,
+)
+
+internal fun bandaElastica(desplazamiento: Float, limite: Float, resistencia: Float = 0.55f): Float {
+    if (limite <= 0f || desplazamiento == 0f) return 0f
+    return sign(desplazamiento) * limite * (1f - 1f / (abs(desplazamiento) * resistencia / limite + 1f))
+}
+
+internal fun deformacionBotonCristal(
+    presion: Float,
+    arrastreX: Float,
+    arrastreY: Float,
+    anchoPx: Float,
+    altoPx: Float,
+    densidad: Float,
+    reducirMovimiento: Boolean,
+): DeformacionBotonCristal {
+    if (reducirMovimiento) {
+        return DeformacionBotonCristal(1f, 1f, 0f, 0f, 4f)
+    }
+    val p = presion.coerceIn(0f, 1f)
+    val anchoSeguro = anchoPx.coerceAtLeast(1f)
+    val altoSeguro = altoPx.coerceAtLeast(1f)
+    val crecimientoMaximo = 6f * densidad
+    val base = 1f + minOf(0.05f, crecimientoMaximo / maxOf(anchoSeguro, altoSeguro)) * p
+    val limite = 10f * densidad
+    val tx = bandaElastica(arrastreX, limite)
+    val ty = bandaElastica(arrastreY, limite)
+    val estiraX = (0.5f * abs(tx) / anchoSeguro).coerceIn(0f, 0.22f)
+    val estiraY = (0.5f * abs(ty) / altoSeguro).coerceIn(0f, 0.22f)
+    val factorX = (1f + estiraX) / sqrt(1f + estiraY)
+    val factorY = (1f + estiraY) / sqrt(1f + estiraX)
+    return DeformacionBotonCristal(
+        escalaX = base * factorX,
+        escalaY = base * factorY,
+        traslacionX = tx,
+        traslacionY = ty,
+        sombra = 6f + 4f * p,
+    )
+}
+
+internal fun mesesParaPrecargar(mesVisible: MesPerfil): List<MesPerfil> =
+    listOfNotNull(mesVisible.desplazar(-1), mesVisible.desplazar(1))
