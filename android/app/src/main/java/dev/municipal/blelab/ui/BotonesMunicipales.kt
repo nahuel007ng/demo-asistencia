@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -91,6 +92,7 @@ internal fun BotonCristal(
     val arrastreX = remember { Animatable(0f) }
     val arrastreY = remember { Animatable(0f) }
     val luzToque = remember { Animatable(0f) }
+    val destello = remember { Animatable(0f) }
     var puntoLuz by remember { mutableStateOf(Offset.Zero) }
     var tamano by remember { mutableStateOf(IntSize.Zero) }
 
@@ -100,6 +102,7 @@ internal fun BotonCristal(
             arrastreX.snapTo(0f)
             arrastreY.snapTo(0f)
             luzToque.snapTo(0f)
+            destello.snapTo(0f)
         }
     }
 
@@ -122,11 +125,16 @@ internal fun BotonCristal(
         TonoBotonCristal.PRIMARIO, TonoBotonCristal.ACENTO -> colorSrgb(PaletaOscura.superficie)
         TonoBotonCristal.CLARO -> if (oscuro) colorSrgb(PaletaOscura.texto) else colorSrgb(PaletaClara.texto)
     }
-    val bordeExterior = if (tono == TonoBotonCristal.CLARO) {
-        Modifier.border(1.dp, bordeRespaldo, CircleShape)
-    } else {
-        Modifier
-    }
+    val bordeExterior = Modifier.border(
+        width = 1.dp,
+        brush = Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (tono == TonoBotonCristal.CLARO) (if (oscuro) 0.34f else 0.72f) else 0.44f),
+                bordeRespaldo,
+            ),
+        ),
+        shape = CircleShape,
+    )
     val reflejo = if (tono == TonoBotonCristal.CLARO) 0.055f else 0.072f
 
     Box(
@@ -158,6 +166,9 @@ internal fun BotonCristal(
                     }
                     corrutinas.launch {
                         luzToque.animateTo(1f, tween(140))
+                    }
+                    corrutinas.launch {
+                        destello.animateTo(1f, tween(90))
                     }
                     try {
                         while (true) {
@@ -194,6 +205,9 @@ internal fun BotonCristal(
                         }
                         corrutinas.launch {
                             luzToque.animateTo(0f, tween(380))
+                        }
+                        corrutinas.launch {
+                            destello.animateTo(0f, tween(300))
                         }
                     }
                     val tolerancia = with(densidad) { 32.dp.toPx() }
@@ -251,6 +265,7 @@ internal fun BotonCristal(
                     material = tono.material,
                     oscuro = oscuro,
                     luzToque = { luzToque.value },
+                    destelloToque = { destello.value },
                     puntoLuz = { puntoLuz },
                 )
             }

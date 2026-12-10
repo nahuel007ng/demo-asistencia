@@ -90,12 +90,24 @@ internal fun LenteCristal(
     material: MaterialCristal = MaterialCristal.CLARO,
     oscuro: Boolean = true,
     luzToque: () -> Float = { 0f },
+    destelloToque: () -> Float = { 0f },
     puntoLuz: () -> Offset = { Offset.Zero },
     desplazamiento: () -> Offset = { Offset.Zero },
 ) {
     if (fondo != null && Build.VERSION.SDK_INT >= 33 && !LocalReduceTransparency.current) {
         CristalRefractado(
-            modificador, fondo, iconos, ampliacion, reflejo, tinte, material, oscuro, luzToque, puntoLuz, desplazamiento,
+            modificador,
+            fondo,
+            iconos,
+            ampliacion,
+            reflejo,
+            tinte,
+            material,
+            oscuro,
+            luzToque,
+            destelloToque,
+            puntoLuz,
+            desplazamiento,
         )
     } else {
         val solido = LocalReduceTransparency.current
@@ -104,13 +116,19 @@ internal fun LenteCristal(
         } else {
             MunicipalColors.blue.copy(alpha = if (solido) 1f else 0.58f)
         }
+        val bordeEspecular = Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (oscuro) 0.34f else 0.72f),
+                bordeRespaldo,
+            ),
+        )
         Canvas(modificador.graphicsLayer {
             val posicion = desplazamiento()
             translationX = posicion.x
             translationY = posicion.y
-        }.clip(CircleShape).border(1.dp, bordeRespaldo, CircleShape)) {
+        }.clip(CircleShape).border(1.dp, bordeEspecular, CircleShape)) {
             drawRect(colorRespaldo)
-            val brillo = luzToque()
+            val brillo = maxOf(luzToque(), destelloToque())
             if (brillo > 0.01f) {
                 val foco = puntoLuz()
                 val centro = Offset(
@@ -148,6 +166,7 @@ internal fun LenteGlassTabs(
     luzToque: () -> Float,
     destelloLlegada: () -> Float,
     puntoLuz: () -> Offset,
+    margenDp: DesfaseOptico = margenLenteTabsDp(anchoOpcion.value, altoOpcion.value),
 ) {
     if (barra != null && Build.VERSION.SDK_INT >= 33 && !LocalReduceTransparency.current) {
         LenteGlassTabsRefractada(
@@ -163,6 +182,7 @@ internal fun LenteGlassTabs(
             luzToque,
             destelloLlegada,
             puntoLuz,
+            margenDp,
         )
     } else {
         val solido = LocalReduceTransparency.current
@@ -227,6 +247,7 @@ private fun CristalRefractado(
     material: MaterialCristal,
     oscuro: Boolean,
     luzToque: () -> Float,
+    destelloToque: () -> Float,
     puntoLuz: () -> Offset,
     desplazamiento: () -> Offset,
 ) {
@@ -236,6 +257,7 @@ private fun CristalRefractado(
     val filtro = remember { RuntimeShader(REFRACCION_CRISTAL) }
     var origen by remember { mutableStateOf(Offset.Zero) }
     var ultimaLuz by remember { mutableStateOf(-1f) }
+    var ultimoDestello by remember { mutableStateOf(-1f) }
     var ultimoPunto by remember { mutableStateOf(Offset.Unspecified) }
     var ultimoTenido by remember { mutableStateOf(-1f) }
     var ultimoOscuro by remember { mutableStateOf(-1f) }
@@ -259,6 +281,7 @@ private fun CristalRefractado(
                 setFloatUniform("tinte", tinte.red, tinte.green, tinte.blue, tinte.alpha)
                 setFloatUniform("tenido", tenidoFloat)
                 setFloatUniform("oscuro", oscuroFloat)
+                setFloatUniform("densidad", density)
             }
             val densidad = this
             val direccion = layoutDirection
@@ -271,16 +294,25 @@ private fun CristalRefractado(
                 if (muestraIconos != null) drawLayer(muestraIconos)
             }
             ultimaLuz = -1f
+            ultimoDestello = -1f
             ultimoTenido = tenidoFloat
             ultimoOscuro = oscuroFloat
             onDrawBehind {
                 val luz = luzToque().coerceIn(0f, 1f)
+                val destello = destelloToque().coerceIn(0f, 1f)
                 val foco = puntoLuz()
-                if (luz != ultimaLuz || foco != ultimoPunto || tenidoFloat != ultimoTenido || oscuroFloat != ultimoOscuro) {
+                if (luz != ultimaLuz ||
+                    destello != ultimoDestello ||
+                    foco != ultimoPunto ||
+                    tenidoFloat != ultimoTenido ||
+                    oscuroFloat != ultimoOscuro
+                ) {
                     filtro.setFloatUniform("luzToque", luz)
+                    filtro.setFloatUniform("destello", destello)
                     filtro.setFloatUniform("puntoLuz", foco.x, foco.y)
                     cristal.renderEffect = RenderEffect.createRuntimeShaderEffect(filtro, "fondo").asComposeRenderEffect()
                     ultimaLuz = luz
+                    ultimoDestello = destello
                     ultimoPunto = foco
                     ultimoTenido = tenidoFloat
                     ultimoOscuro = oscuroFloat
@@ -309,8 +341,8 @@ private fun LenteGlassTabsRefractada(
     luzToque: () -> Float,
     destelloLlegada: () -> Float,
     puntoLuz: () -> Offset,
+    margen: DesfaseOptico,
 ) {
-    val margen = remember(anchoOpcion, altoOpcion) { margenLenteTabsDp(anchoOpcion.value, altoOpcion.value) }
     val anchoMarco = anchoOpcion + margen.xDp.dp * 2
     val altoMarco = altoOpcion + margen.yDp.dp * 2
     val muestraBarra = rememberGraphicsLayer()
@@ -408,47 +440,93 @@ private const val REFRACCION_CRISTAL = """
     uniform float4 tinte;
     uniform float tenido;
     uniform float oscuro;
+    uniform float densidad;
     uniform float luzToque;
+    uniform float destello;
     uniform float2 puntoLuz;
 
     half4 main(float2 punto) {
-        float2 d = punto - semiejes;
+        float2 local = punto - semiejes;
         float r = max(min(semiejes.x, semiejes.y), 1.0);
         float anchoRecto = max(semiejes.x - r, 0.0);
-        float2 centroCurva = float2(clamp(d.x, -anchoRecto, anchoRecto), 0.0);
-        float2 desdeCentro = d - centroCurva;
-        float largo = max(length(desdeCentro), 0.001);
-        float2 normal = desdeCentro / largo;
-        float profundidad = r - largo;
+        float2 curva = float2(clamp(local.x, -anchoRecto, anchoRecto), 0.0);
+        float2 desdeCurva = local - curva;
+        float largo = max(length(desdeCurva), 0.0001);
+        float2 dir = desdeCurva / largo;
+        float dist = largo - r;
 
-        float anchoBisel = max(r * 0.30, 3.0);
-        float factorBisel = clamp(1.0 - max(profundidad, 0.0) / anchoBisel, 0.0, 1.0);
-        float angulo = asin(clamp(factorBisel * 0.85, 0.0, 0.94));
-        float rayo = tan(angulo - asin(sin(angulo) / 1.45));
-        float2 refraccion = normal * rayo * anchoBisel * 0.85;
+        float bevel = max(r * 0.72, 8.0 * densidad);
+        float depth = clamp(-dist / bevel, 0.0, 1.0);
+        float t = pow(max(depth, 0.0001), 1.0 / 1.4);
+        float h = sqrt(max(1.0 - (1.0 - t) * (1.0 - t), 0.0));
+        float edge = 1.0 - smoothstep(0.0, bevel * 0.38, -dist);
 
-        float2 normalizada = d / semiejes;
+        float2 normalizada = local / max(semiejes, float2(1.0));
         float radio = min(length(normalizada), 1.0);
         float aumento = ampliacion * (0.64 + 0.36 * radio);
-        float2 puntoMuestra = semiejes + d * (1.0 - aumento) - refraccion;
+        float refract = 14.0 * densidad;
+        float2 bend = -dir * refract * pow(max(edge, 0.0001), 2.1);
+        float2 puntoMuestra = semiejes + local * (1.0 - aumento) + bend;
         half4 muestra = fondo.eval(puntoMuestra);
-        half3 baseTinte = mix(muestra.rgb, half3(tinte.rgb) * muestra.a, half(tinte.a));
 
-        float filo = exp(-pow((profundidad - 1.4) / 1.4, 2.0));
-        float luzSuperior = smoothstep(0.25, -0.9, d.y / r);
-        float luzInferior = smoothstep(-0.25, 0.9, d.y / r);
-        float bordeCurvo = smoothstep(0.87, 0.99, clamp(largo / r, 0.0, 1.0));
-        float brilloBorde = (reflejo + bordeCurvo * (0.26 - 0.10 * normalizada.y));
-        half3 claro = mix(baseTinte, half3(0.84, 0.93, 1.0) * muestra.a, half(brilloBorde * (1.0 - tenido * 0.55)));
-        claro = mix(claro, half3(1.0, 1.0, 1.0) * muestra.a, half(tenido * bordeCurvo * 0.16));
-        claro += half3(1.0, 1.0, 1.0) * half(filo * (0.48 * luzSuperior + 0.16 * luzInferior) * muestra.a);
+        float3 baseTinte = mix(float3(muestra.rgb), float3(tinte.rgb) * float(muestra.a), float(tinte.a));
+        float3 glass = mix(baseTinte, float3(muestra.rgb), edge * 0.20 * tenido);
 
+        float ny = clamp(local.y / max(semiejes.y, 1.0), -1.0, 1.0);
+        float nx = clamp(local.x / max(semiejes.x, 1.0), -1.0, 1.0);
+        float top = (1.0 - smoothstep(-0.05, 0.75, ny)) * (1.0 - nx * 0.12) * 0.16 + 0.02;
+        glass *= pow(max(1.0 - float3(1.0, 1.0, 0.72) * top, float3(0.0001)), float3(1.0 / 2.2));
+
+        float up = clamp(-dir.y, 0.0, 1.0);
+        float down = clamp(dir.y, 0.0, 1.0);
+        float left = clamp(-dir.x, 0.0, 1.0);
+        float right = clamp(dir.x, 0.0, 1.0);
+        float inner = 0.095;
+
+        float innerBand = smoothstep(bevel * -0.19, bevel * -0.024, dist);
+        glass *= pow(max(1.0 - innerBand * (up + left * 0.6 + right * 0.3 + down * 0.15) * inner * 2.2, 0.0001), 1.0 / 2.2);
+        float deepBand = smoothstep(bevel * -0.73, bevel * -0.13, dist);
+        glass *= pow(max(1.0 - deepBand * left * inner * 2.0, 0.0001), 1.0 / 2.2);
+        float hx = (dist + bevel * 0.45) / (bevel * 0.26);
+        float ring = exp(-hx * hx);
+        glass *= pow(max(1.0 - ring * (right * 0.9 + up * 0.5 + left * 0.4 + down * 0.3) * inner * 1.5, 0.0001), 1.0 / 2.2);
+
+        float normalZ = sqrt(max(1.0 - (1.0 - h) * (1.0 - h), 0.0));
+        float fresnel = pow(max(1.0 - normalZ, 0.0001), 4.5);
+        float rimW = max(1.15 * densidad, r * 0.042);
+        float rimLine = 1.0 - smoothstep(0.0, rimW * 1.65, abs(dist + rimW * 1.4));
+        float fall = exp(-pow(local.y / max(r * 0.75, 1.0), 2.0));
+        float studio = right * right * fall * 0.92 + down * down * 0.24 + left * left * 0.60;
+        float2 lightDir = normalize(puntoLuz + float2(0.001, -0.001));
+        float lightCos = dot(dir, lightDir);
+        float facing = clamp(lightCos, 0.0, 1.0);
+        float away = clamp(-lightCos, 0.0, 1.0);
+        float aimed = facing * facing * 0.90 + away * away * 0.55;
+        float lean = 0.40 * clamp(luzToque + destello, 0.0, 1.0);
+        float rimDir = mix(studio, aimed, lean);
+        float front = mix(right, facing, lean);
+        glass += float3(1.0) * (rimLine * rimDir * (0.52 + reflejo) + fresnel * front * 0.14) * float(muestra.a);
+
+        float shine = mix(0.68, 0.52, oscuro);
+        float toLight = abs(dir.x + dir.y);
+        float along = max(-dist, 0.0) / (1.30 * densidad * sqrt(max(1.0, toLight)));
+        if (along < 1.0) {
+            glass = mix(glass, float3(1.0) * float(muestra.a), shine * pow(max(min(1.0, toLight), 0.0001), 1.5) * (1.0 - pow(max(along, 0.0001), 1.5)));
+        }
+
+        glass += float3(1.0, 0.92, 0.86) * smoothstep(0.70, 0.98, depth) * down * 0.09 * float(muestra.a);
+
+        float glassL = max(dot(glass, float3(0.2126, 0.7152, 0.0722)), 0.0001);
         float2 foco = puntoLuz * semiejes;
-        float radioLuz = clamp(max(semiejes.x, semiejes.y) * 1.15, 36.0, 240.0);
-        float distLuz = clamp(1.0 - length(d - foco) / radioLuz, 0.0, 1.0);
-        float fuerzaLuz = mix(0.30, 0.16, oscuro) * luzToque * distLuz * distLuz;
-        claro = mix(claro, half3(1.0, 1.0, 1.0) * muestra.a, half(fuerzaLuz));
-        return half4(claro, muestra.a);
+        float radioGlow = clamp(max(semiejes.x, semiejes.y) * 1.25, 36.0, 260.0);
+        float alcanceGlow = max(1.0 - length(local - foco) / max(radioGlow, 1.0), 0.0);
+        float glowAt = destello * 1.15 * alcanceGlow;
+        glass *= pow(glassL, 1.0 / (1.0 + glowAt)) / glassL;
+
+        float white = mix(0.30, 0.16, oscuro) * luzToque * alcanceGlow;
+        glass = mix(glass, float3(1.0) * float(muestra.a), min(white, 1.0));
+
+        return half4(clamp(half3(glass), half3(0.0), half3(1.0)), muestra.a);
     }
 """
 
