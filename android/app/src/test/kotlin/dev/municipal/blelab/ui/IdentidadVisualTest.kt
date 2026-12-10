@@ -9,6 +9,21 @@ import androidx.compose.ui.graphics.toArgb
 import java.io.File
 
 class IdentidadVisualTest {
+
+    @Test fun elBotonPierdeRelieveAlPresionarYRespetaElMovimientoReducido() {
+        val reposo = relieveBoton(0f, reducirMovimiento = false)
+        val presionado = relieveBoton(1f, reducirMovimiento = false)
+        val reducido = relieveBoton(1f, reducirMovimiento = true)
+        assertEquals(1f, reposo.escala)
+        assertEquals(0f, reposo.descenso)
+        assertTrue(presionado.escala < reposo.escala)
+        assertTrue(presionado.descenso > reposo.descenso)
+        assertTrue(presionado.sombra < reposo.sombra)
+        assertEquals(reposo.escala, reducido.escala)
+        assertEquals(reposo.descenso, reducido.descenso)
+        assertEquals(presionado.sombra, reducido.sombra)
+    }
+
     @Test fun elCalendarioConservaLosColoresDeEventosSimultaneos() {
         val dia = DiaPerfil("2026-12-12", 12, false, true, EstadoAsistencia.TARDANZA, "Feriado", listOf("Licencia anual"), null, null)
         assertEquals(listOf(EventoCalendario.TARDANZA, EventoCalendario.FERIADO, EventoCalendario.LICENCIA), eventosDelDia(dia))

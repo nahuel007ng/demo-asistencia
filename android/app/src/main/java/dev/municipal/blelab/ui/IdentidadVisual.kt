@@ -79,3 +79,10 @@ internal fun contrasteSrgb(primero: Int, segundo: Int): Double {
     val segunda = luminancia(segundo)
     return (maxOf(primera, segunda) + 0.05) / (minOf(primera, segunda) + 0.05)
 }
+
+internal data class RelieveBoton(val escala: Float, val descenso: Float, val sombra: Float)
+
+internal fun relieveBoton(presion: Float, reducirMovimiento: Boolean): RelieveBoton {
+    val movimiento = if (reducirMovimiento) 0f else presion
+    return RelieveBoton(escala = 1f - 0.032f * movimiento, descenso = 2f * movimiento, sombra = 8f - 6f * presion)
+}

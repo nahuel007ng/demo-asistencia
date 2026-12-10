@@ -1,7 +1,6 @@
 package dev.municipal.blelab.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,13 +12,11 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -91,9 +88,5 @@ fun LabApp(
 
 @Composable
 private fun AtajoDePrueba(onClick: () -> Unit, icono: @Composable () -> Unit) {
-    IconButton(onClick = onClick) {
-        Box(Modifier.size(36.dp).background(MunicipalColors.surface, CircleShape), contentAlignment = Alignment.Center) {
-            icono()
-        }
-    }
+    BotonCristal(onClick, Modifier.size(48.dp), secundario = true, margen = 6.dp, contenido = icono)
 }

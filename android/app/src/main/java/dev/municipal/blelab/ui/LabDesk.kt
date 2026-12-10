@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -68,7 +67,7 @@ private fun EmitterPane(
         Text(state.status)
         CapabilityBlock(state)
         if (!caps.bluetoothEnabled) {
-            Button(onClick = onOpenBluetoothSettings) { Text("Abrir ajustes de Bluetooth") }
+            MunicipalAction("Abrir ajustes de Bluetooth", onOpenBluetoothSettings, borde = true)
         }
         val kiosk = config.protocol == "kiosk"
         val kioskOnAir = kiosk && state.emitterDesired
@@ -179,15 +178,14 @@ private fun EmitterPane(
             },
         )
         if (state.emitterDesired) {
-            Button(onClick = viewModel::stopEmitter, modifier = Modifier.fillMaxWidth()) {
-                Text(if (kiosk) "Detener kiosco" else "Detener emisión")
-            }
+            MunicipalAction(if (kiosk) "Detener kiosco" else "Detener emisión", viewModel::stopEmitter, Modifier.fillMaxWidth())
         } else {
-            Button(
+            MunicipalAction(
+                if (kiosk) "Iniciar kiosco" else "Iniciar emisión",
                 onClick = { viewModel.startEmitter(onRequestPermissions) },
                 enabled = caps.canAdvertise || caps.securityException || !caps.bluetoothSupported,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (kiosk) "Iniciar kiosco" else "Iniciar emisión") }
+            )
         }
         Text(
             if (kiosk) {
@@ -213,7 +211,7 @@ private fun ReceiverPane(
         Text(state.status)
         if (!state.capabilities.locationServiceEnabled) {
             Text("La ubicación del sistema está apagada. En Android 7 a 11 el escaneo no arranca sin ella. En versiones nuevas igual puede hacer falta, porque no se usa neverForLocation.")
-            Button(onClick = onOpenLocationSettings) { Text("Abrir ajustes de ubicación") }
+            MunicipalAction("Abrir ajustes de ubicación", onOpenLocationSettings, borde = true)
         }
         Text("Protocolo")
         ChoiceRow(
@@ -264,20 +262,14 @@ private fun ReceiverPane(
         )
         if (state.capturePhase == "running" || state.capturePhase == "gap") {
             Text("Captura ${state.captureAttempt}/${state.captureRepeats} · ${state.capturePhase}")
-            Button(onClick = viewModel::stopCapture, modifier = Modifier.fillMaxWidth()) { Text("Detener captura") }
+            MunicipalAction("Detener captura", viewModel::stopCapture, Modifier.fillMaxWidth())
         } else if (state.receiverDesired) {
-            Button(
-                onClick = { viewModel.startCapture(onRequestPermissions) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Captura de 5 segundos") }
+            MunicipalAction("Captura de 5 segundos", { viewModel.startCapture(onRequestPermissions) }, Modifier.fillMaxWidth(), borde = true)
         }
         if (state.receiverDesired) {
-            Button(onClick = viewModel::stopReceiver, modifier = Modifier.fillMaxWidth()) { Text("Detener recepción") }
+            MunicipalAction("Detener recepción", viewModel::stopReceiver, Modifier.fillMaxWidth())
         } else {
-            Button(
-                onClick = { viewModel.startReceiver(onRequestPermissions) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Iniciar recepción") }
+            MunicipalAction("Iniciar recepción", { viewModel.startReceiver(onRequestPermissions) }, Modifier.fillMaxWidth())
         }
         SummaryBlock(state.summary)
     }
@@ -290,9 +282,7 @@ private fun LogPane(state: LabUiState, onExport: () -> Unit, modifier: Modifier)
         Text("Registro", style = MaterialTheme.typography.headlineSmall)
         Text(state.status)
         state.sessionDirectory?.let { Text("Carpeta: $it", style = MaterialTheme.typography.bodySmall) }
-        Button(onClick = onExport, enabled = state.sessionDirectory != null, modifier = Modifier.fillMaxWidth()) {
-            Text("Exportar CSV y JSON")
-        }
+        MunicipalAction("Exportar CSV y JSON", onExport, Modifier.fillMaxWidth(), enabled = state.sessionDirectory != null)
         Text("Se muestran los últimos eventos en memoria. La exportación lee el archivo completo.")
         visible.asReversed().forEach { event ->
             Text(eventLine(event), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)

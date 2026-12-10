@@ -4,14 +4,19 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -42,8 +47,11 @@ import dev.municipal.blelab.production.fechaMunicipal
 import dev.municipal.blelab.production.fechaVisible
 import dev.municipal.blelab.ui.FaseEscaneo
 import dev.municipal.blelab.ui.LocalReduceMotion
+import dev.municipal.blelab.ui.MunicipalAction
+import dev.municipal.blelab.ui.MunicipalColors
 import dev.municipal.blelab.ui.MunicipalTheme
 import dev.municipal.blelab.ui.NavegacionAgente
+import dev.municipal.blelab.ui.PaletaOscura
 import dev.municipal.blelab.ui.PantallaCargaMunicipal
 import dev.municipal.blelab.ui.PantallaPerfil
 import dev.municipal.blelab.ui.VentanaEscaneo
@@ -63,6 +71,7 @@ class VerificacionMarcaciones : Instrumentation() {
     override fun onStart() {
         ejecutar("inicioHistorialYEscaneo", 1, ::verificar)
         ejecutar("perfilDelAgenteYDemostracion", 2, ::verificarPerfil)
+        ejecutar("hundimientoDelBoton", 3, ::verificarHundimiento)
         finish(Activity.RESULT_OK, Bundle())
     }
 
@@ -71,7 +80,7 @@ class VerificacionMarcaciones : Instrumentation() {
             putString("id", "VerificacionMarcaciones")
             putString("class", VerificacionMarcaciones::class.java.name)
             putString("test", nombre)
-            putInt("numtests", 2)
+            putInt("numtests", 3)
             putInt("current", numero)
         }
         sendStatus(1, prueba)
@@ -83,6 +92,69 @@ class VerificacionMarcaciones : Instrumentation() {
             prueba.putString("stack", fallo.stackTraceToString())
             sendStatus(-2, prueba)
         }
+    }
+
+    private fun verificarHundimiento() {
+        val actividad = startActivitySync(Intent(targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
+        montar(actividad, reducirMovimiento = false) {
+            var activaciones by remember { mutableStateOf(0) }
+            Box(Modifier.fillMaxSize().background(MunicipalColors.surface).safeDrawingPadding(),
+                contentAlignment = Alignment.Center) {
+                MunicipalAction("Activaciones $activaciones", { activaciones++ }, Modifier.fillMaxWidth(0.8f))
+            }
+        }
+
+        val control = generateSequence(esperar("Activaciones 0")) { it.parent }.first { it.isClickable }
+        val area = Rect().also(control::getBoundsInScreen)
+        val xBorde = area.left + (3 * targetContext.resources.displayMetrics.density).toInt()
+        fun comprobarBorde(mensaje: String, nombre: String? = null, coincide: (Int) -> Boolean): Int {
+            val limite = SystemClock.elapsedRealtime() + 2_000
+            do {
+                val captura = checkNotNull(uiAutomation.takeScreenshot())
+                try {
+                    val azul = Color.blue(captura.getPixel(xBorde, area.centerY()))
+                    if (coincide(azul)) {
+                        if (nombre != null) guardarCaptura(nombre, captura)
+                        return azul
+                    }
+                } finally {
+                    captura.recycle()
+                }
+                SystemClock.sleep(40)
+            } while (SystemClock.elapsedRealtime() < limite)
+            error(mensaje)
+        }
+        fun tocarBoton(inicio: Long, accion: Int) {
+            val evento = MotionEvent.obtain(inicio, SystemClock.uptimeMillis(), accion, area.exactCenterX(), area.exactCenterY(), 0)
+            evento.source = InputDevice.SOURCE_TOUCHSCREEN
+            try {
+                check(uiAutomation.injectInputEvent(evento, true))
+            } finally {
+                evento.recycle()
+            }
+        }
+
+        val reposo = comprobarBorde("No se dibujó el botón en reposo", "boton-cristal-reposo") { azul ->
+            azul >= (PaletaOscura.superficie and 255) + 14
+        }
+        val inicio = SystemClock.uptimeMillis()
+        tocarBoton(inicio, MotionEvent.ACTION_DOWN)
+        try {
+            SystemClock.sleep(220)
+            comprobarBorde("El borde del botón no se retrajo al presionar", "boton-cristal-presionado") { azul ->
+                reposo - azul >= 14
+            }
+        } finally {
+            tocarBoton(inicio, MotionEvent.ACTION_CANCEL)
+        }
+        esperar("Activaciones 0")
+        comprobarBorde("El botón no recuperó su relieve") { azul -> kotlin.math.abs(reposo - azul) <= 3 }
+        val pulsacion = SystemClock.uptimeMillis()
+        tocarBoton(pulsacion, MotionEvent.ACTION_DOWN)
+        tocarBoton(pulsacion, MotionEvent.ACTION_UP)
+        esperar("Activaciones 1")
+        runOnMainSync { actividad.finish() }
     }
 
     private fun verificarPerfil() {
@@ -260,11 +332,11 @@ class VerificacionMarcaciones : Instrumentation() {
         }
     }
 
-    private fun montar(actividad: MainActivity, contenido: @Composable () -> Unit) {
+    private fun montar(actividad: MainActivity, reducirMovimiento: Boolean = true, contenido: @Composable () -> Unit) {
         runOnMainSync {
             actividad.setContentView(ComposeView(actividad).apply {
                 setContent {
-                    MunicipalTheme { CompositionLocalProvider(LocalReduceMotion provides true, content = contenido) }
+                    MunicipalTheme { CompositionLocalProvider(LocalReduceMotion provides reducirMovimiento, content = contenido) }
                 }
             })
         }
@@ -297,7 +369,14 @@ class VerificacionMarcaciones : Instrumentation() {
 
     private fun guardarCaptura(nombre: String) {
         val imagen = uiAutomation.takeScreenshot() ?: error("No se pudo capturar $nombre")
+        try {
+            guardarCaptura(nombre, imagen)
+        } finally {
+            imagen.recycle()
+        }
+    }
+
+    private fun guardarCaptura(nombre: String, imagen: Bitmap) {
         File(targetContext.cacheDir, "verificacion-$nombre.png").outputStream().use { imagen.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        imagen.recycle()
     }
 }

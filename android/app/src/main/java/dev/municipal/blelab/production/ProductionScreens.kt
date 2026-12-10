@@ -17,12 +17,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -290,9 +287,7 @@ private fun AccionesDeFichada(habilitadas: Boolean, iniciar: (String) -> Unit) {
         val vertical = maxWidth < 270.dp || LocalDensity.current.fontScale >= 1.4f
         val acciones: @Composable (Modifier) -> Unit = { modificador ->
             MunicipalAction("Entrada", { iniciar("entrada") }, modificador, habilitadas)
-            OutlinedButton(onClick = { iniciar("salida") }, enabled = habilitadas, modifier = modificador.heightIn(min = 52.dp)) {
-                Text("Salida", style = MaterialTheme.typography.titleMedium)
-            }
+            MunicipalAction("Salida", { iniciar("salida") }, modificador, habilitadas, borde = true)
         }
         if (vertical) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { acciones(Modifier.fillMaxWidth()) }
         else Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -381,7 +376,7 @@ fun ProductionKioskScreen(
         informacionAdicional = {
             val aviso = message.ifEmpty { avisoConexion.orEmpty() }
             if (aviso.isNotEmpty()) AvisoDeInterfaz(aviso, Modifier.fillMaxWidth())
-            if (!estado.activo && gestionarClaves != null) Button(onClick = gestionarClaves) { Text("Cargar otra clave") }
+            if (!estado.activo && gestionarClaves != null) MunicipalAction("Cargar otra clave", gestionarClaves, borde = true)
         },
     ) {
         MunicipalAction(

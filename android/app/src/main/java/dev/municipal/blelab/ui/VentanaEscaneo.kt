@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,7 +78,7 @@ internal fun VentanaEscaneo(
                     )
                     if (fase == FaseEscaneo.LEYENDO) {
                         detalle()
-                        OutlinedButton(onClick = cancelar, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
+                        MunicipalAction("Cancelar", cancelar, Modifier.fillMaxWidth(), borde = true)
                     }
                 }
             }
