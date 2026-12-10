@@ -22,7 +22,7 @@ class IdentidadVisualTest {
         assertEquals(0f, reposo.traslacionY, 0.0001f)
         assertTrue(presionado.escalaX > 1f)
         assertTrue(presionado.escalaY > 1f)
-        assertTrue((presionado.escalaX - 1f) * 300f <= 6.01f)
+        assertTrue((presionado.escalaX - 1f) * 300f in 8f..12.01f)
         assertTrue(arrastrado.traslacionX in 0.1f..10f)
         assertTrue(arrastrado.escalaX > arrastrado.escalaY)
         assertEquals(1f, reducido.escalaX, 0.0001f)
@@ -234,5 +234,22 @@ class IdentidadVisualTest {
         assertEquals(false, destinoSwitchPorGesto(actual = false, movido = true, posicionFinal = 0.2f, velocidadPxMs = 0.15f, derechaAIzquierda = true))
         assertEquals(true, destinoSwitchPorGesto(actual = false, movido = true, posicionFinal = 0.65f, velocidadPxMs = 0.02f, derechaAIzquierda = false))
         assertEquals(false, destinoSwitchPorGesto(actual = false, movido = true, posicionFinal = 0.65f, velocidadPxMs = 0.02f, derechaAIzquierda = true))
+    }
+
+    @Test fun losBotonesTenidosSonTranslucidosYMantienenContrasteCompuesto() {
+        val alfaClaroPrimario = alfaTinteBotonCristal(TonoBotonCristal.PRIMARIO, oscuro = false, api33OMas = true, reducirTransparencia = false)
+        val alfaClaroAcento = alfaTinteBotonCristal(TonoBotonCristal.ACENTO, oscuro = false, api33OMas = true, reducirTransparencia = false)
+        val alfaOscuroPrimario = alfaTinteBotonCristal(TonoBotonCristal.PRIMARIO, oscuro = true, api33OMas = true, reducirTransparencia = false)
+        val alfaOscuroAcento = alfaTinteBotonCristal(TonoBotonCristal.ACENTO, oscuro = true, api33OMas = true, reducirTransparencia = false)
+        assertTrue(alfaClaroPrimario in 0.48f..0.60f)
+        assertTrue(alfaClaroAcento in 0.52f..0.64f)
+        assertTrue(alfaOscuroPrimario <= 0.75f)
+        assertTrue(alfaOscuroAcento <= 0.77f)
+        assertEquals(1f, alfaTinteBotonCristal(TonoBotonCristal.PRIMARIO, oscuro = true, api33OMas = true, reducirTransparencia = true), 0.0001f)
+        assertEquals(1f, alfaTinteBotonCristal(TonoBotonCristal.ACENTO, oscuro = false, api33OMas = true, reducirTransparencia = true), 0.0001f)
+        assertTrue(contrasteSrgb(PaletaOscura.superficie, mezclarSrgb(PaletaOscura.primario, PaletaClara.fondo, alfaClaroPrimario)) >= 4.5)
+        assertTrue(contrasteSrgb(PaletaOscura.superficie, mezclarSrgb(PaletaOscura.acento, PaletaClara.fondo, alfaClaroAcento)) >= 4.5)
+        assertTrue(contrasteSrgb(PaletaOscura.superficie, mezclarSrgb(PaletaOscura.primario, PaletaOscura.fondo, alfaOscuroPrimario)) >= 4.5)
+        assertTrue(contrasteSrgb(PaletaOscura.superficie, mezclarSrgb(PaletaOscura.acento, PaletaOscura.fondo, alfaOscuroAcento)) >= 4.5)
     }
 }

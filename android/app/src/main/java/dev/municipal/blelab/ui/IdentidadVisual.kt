@@ -5,6 +5,7 @@ import dev.municipal.blelab.production.EstadoAsistencia
 import dev.municipal.blelab.production.MesPerfil
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sqrt
 
@@ -82,6 +83,16 @@ internal fun contrasteSrgb(primero: Int, segundo: Int): Double {
     val primera = luminancia(primero)
     val segunda = luminancia(segundo)
     return (maxOf(primera, segunda) + 0.05) / (minOf(primera, segunda) + 0.05)
+}
+
+internal fun mezclarSrgb(frente: Int, fondo: Int, alfa: Float): Int {
+    val a = alfa.coerceIn(0f, 1f)
+    fun canal(desplazamiento: Int): Int {
+        val fg = frente shr desplazamiento and 255
+        val bg = fondo shr desplazamiento and 255
+        return (bg + (fg - bg) * a).roundToInt().coerceIn(0, 255)
+    }
+    return (canal(16) shl 16) or (canal(8) shl 8) or canal(0)
 }
 
 internal object PaletaClara {
@@ -173,6 +184,27 @@ internal enum class TonoBotonCristal(val material: MaterialCristal) {
     CLARO(MaterialCristal.CLARO),
 }
 
+internal fun alfaTinteBotonCristal(
+    tono: TonoBotonCristal,
+    oscuro: Boolean,
+    api33OMas: Boolean,
+    reducirTransparencia: Boolean,
+): Float = when {
+    reducirTransparencia -> when (tono) {
+        TonoBotonCristal.PRIMARIO, TonoBotonCristal.ACENTO -> 1f
+        TonoBotonCristal.CLARO -> if (oscuro) 0.92f else 0.96f
+    }
+    api33OMas -> when (tono) {
+        TonoBotonCristal.PRIMARIO -> if (oscuro) 0.74f else 0.54f
+        TonoBotonCristal.ACENTO -> if (oscuro) 0.76f else 0.58f
+        TonoBotonCristal.CLARO -> if (oscuro) 0.10f else 0.36f
+    }
+    else -> when (tono) {
+        TonoBotonCristal.PRIMARIO, TonoBotonCristal.ACENTO -> if (oscuro) 0.90f else 0.86f
+        TonoBotonCristal.CLARO -> if (oscuro) 0.14f else 0.62f
+    }
+}
+
 internal data class DeformacionBotonCristal(
     val escalaX: Float,
     val escalaY: Float,
@@ -201,8 +233,8 @@ internal fun deformacionBotonCristal(
     val p = presion.coerceIn(0f, 1f)
     val anchoSeguro = anchoPx.coerceAtLeast(1f)
     val altoSeguro = altoPx.coerceAtLeast(1f)
-    val crecimientoMaximo = 6f * densidad
-    val base = 1f + minOf(0.05f, crecimientoMaximo / maxOf(anchoSeguro, altoSeguro)) * p
+    val crecimientoMaximo = 12f * densidad
+    val base = 1f + minOf(0.08f, crecimientoMaximo / maxOf(anchoSeguro, altoSeguro)) * p
     val limite = 10f * densidad
     val tx = bandaElastica(arrastreX, limite)
     val ty = bandaElastica(arrastreY, limite)
