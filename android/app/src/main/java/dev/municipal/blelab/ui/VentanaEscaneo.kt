@@ -103,21 +103,21 @@ internal fun VentanaEscaneo(
 private fun RecuadroEscaneo(fase: FaseEscaneo, camara: @Composable (Modifier) -> Unit, modificador: Modifier) {
     val intensidad = if (fase.pulsa(LocalReduceMotion.current)) {
         val pulso = rememberInfiniteTransition(label = "pulso del marco")
-        val valor by pulso.animateFloat(0.58f, 1f, infiniteRepeatable(tween(950), RepeatMode.Reverse), label = "brillo")
-        valor
-    } else 1f
+        pulso.animateFloat(0.58f, 1f, infiniteRepeatable(tween(950), RepeatMode.Reverse), label = "brillo")
+    } else null
     val color = colorSrgb(fase.color)
     Box(modificador.clip(RoundedCornerShape(24.dp)).background(MunicipalColors.surface)) {
         if (fase == FaseEscaneo.LEYENDO) camara(Modifier.matchParentSize())
         Canvas(Modifier.matchParentSize()) {
+            val brillo = intensidad?.value ?: 1f
             val lado = (size.minDimension * 0.68f).coerceAtMost(280.dp.toPx())
             val inicio = Offset((size.width - lado) / 2, (size.height - lado) / 2)
             val marco = Size(lado, lado)
             val curva = CornerRadius(15.dp.toPx())
             drawRoundRect(Color.Black.copy(alpha = 0.68f), inicio, marco, curva, style = Stroke(7.dp.toPx()))
-            drawRoundRect(color.copy(alpha = 0.16f * intensidad), inicio, marco, curva, style = Stroke(18.dp.toPx()))
-            drawRoundRect(color.copy(alpha = 0.36f * intensidad), inicio, marco, curva, style = Stroke(9.dp.toPx()))
-            drawRoundRect(color.copy(alpha = intensidad), inicio, marco, curva, style = Stroke(3.dp.toPx()))
+            drawRoundRect(color.copy(alpha = 0.16f * brillo), inicio, marco, curva, style = Stroke(18.dp.toPx()))
+            drawRoundRect(color.copy(alpha = 0.36f * brillo), inicio, marco, curva, style = Stroke(9.dp.toPx()))
+            drawRoundRect(color.copy(alpha = brillo), inicio, marco, curva, style = Stroke(3.dp.toPx()))
         }
     }
 }

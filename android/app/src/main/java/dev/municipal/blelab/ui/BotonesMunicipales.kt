@@ -67,7 +67,6 @@ internal fun BotonCristal(
         animationSpec = tween(if (reducirMovimiento) 0 else if (pulsado) 90 else 150),
         label = "Presión del botón",
     )
-    val relieve = relieveBoton(presion, reducirMovimiento)
     val reflejo = when {
         !habilitado -> 0.025f
         secundario -> 0.046f
@@ -83,6 +82,7 @@ internal fun BotonCristal(
     ) {
         Box(
             Modifier.graphicsLayer {
+                val relieve = relieveBoton(presion, reducirMovimiento)
                 shape = CircleShape
                 clip = true
                 scaleX = relieve.escala
@@ -92,7 +92,7 @@ internal fun BotonCristal(
             },
             contentAlignment = Alignment.Center,
         ) {
-            LenteCristal(Modifier.matchParentSize(), fondo, reflejo = reflejo, presion = presion)
+            LenteCristal(Modifier.matchParentSize(), fondo, reflejo = reflejo)
             CompositionLocalProvider(LocalContentColor provides if (habilitado) MunicipalColors.ink else MunicipalColors.muted) {
                 contenido()
             }
