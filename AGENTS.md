@@ -41,7 +41,19 @@ Si una recomendación de estas skills entra en conflicto con las reglas de este 
 
 ## Instrucciones y respuestas
 
-Escribe la documentación, las instrucciones y las respuestas en español. Aplica los principios de redacción de [ASD-STE100](https://www.asd-ste100.org/STE_faq.html). Escribe oraciones breves, con una idea por oración y en voz activa. Usa un término por concepto. En un procedimiento, indica la condición antes de la acción.
+Escribe la documentación, las instrucciones y las respuestas en español. Aplica los principios del Español Técnico Simplificado (ETS 2.0), basado en [ASD-STE100](https://www.asd-ste100.org/STE_faq.html) Issue 9:
+
+- Utiliza oraciones cortas y precisas.
+- Prioriza la voz activa.
+- Mantén una terminología técnica consistente.
+- Evita las ambigüedades y redundancias.
+- Expresa una idea principal por oración.
+- Elimina introducciones y conclusiones innecesarias.
+- Conserva la precisión y la profundidad técnica.
+- No simplifiques el contenido, sino su redacción.
+- Evita metáforas y expresiones figuradas innecesarias.
+- Utiliza términos técnicos cuando sean necesarios.
+- En un procedimiento, indica la condición antes de la acción.
 
 ## Alcance de la simulación
 
