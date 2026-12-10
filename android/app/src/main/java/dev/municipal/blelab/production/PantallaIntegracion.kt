@@ -153,12 +153,30 @@ private fun PantallaAgenteIntegrado(integracion: IntegracionAndroid, modificador
         } else aviso
         TransicionDePantalla(RutaInicial.FICHADA) {
             key(identidad) {
+                val cargarMes = remember(integracion, identidad) {
+                    val operacion: suspend (MesPerfil) -> List<AsistenciaDiaria> = { mes ->
+                        withContext(Dispatchers.IO) { integracion.sesion.asistenciaDelAgente(identidad, mes) }
+                    }
+                    operacion
+                }
+                val cargarLicencias = remember(integracion, identidad) {
+                    val operacion: suspend (Int) -> List<SolicitudLicencia> = {
+                        withContext(Dispatchers.IO) { integracion.sesion.licenciasDelAgente(identidad) }
+                    }
+                    operacion
+                }
                 NavegacionAgente(modificador, inicio = {
                     ProductionAttendanceScreen(servicio, it, perfil?.nombre, avisoSesion)
                 }, perfil = {
-                    PantallaPerfil(perfil?.nombre, identidad.legajo, demostracion = false, modificador = it, foto = perfil?.foto,
-                        cargarMes = { mes -> withContext(Dispatchers.IO) { integracion.sesion.asistenciaDelAgente(identidad, mes) } },
-                        cargarLicencias = { withContext(Dispatchers.IO) { integracion.sesion.licenciasDelAgente(identidad) } })
+                    PantallaPerfil(
+                        perfil?.nombre,
+                        identidad.legajo,
+                        demostracion = false,
+                        modificador = it,
+                        foto = perfil?.foto,
+                        cargarMes = cargarMes,
+                        cargarLicencias = cargarLicencias,
+                    )
                 })
             }
         }

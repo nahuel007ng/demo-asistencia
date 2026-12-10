@@ -30,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.municipal.blelab.R
+import dev.municipal.blelab.production.AsistenciaDiaria
+import dev.municipal.blelab.production.MesPerfil
+import dev.municipal.blelab.production.SolicitudLicencia
 import dev.municipal.blelab.production.asistenciaDeDemostracion
 import dev.municipal.blelab.production.licenciasDeDemostracion
 import kotlinx.coroutines.Dispatchers
@@ -83,13 +86,25 @@ fun LabApp(
                     CheckInScreen(estadoMarcacion, viewModel, onRequestPermissions, onOpenLocationSettings, Modifier.weight(1f).fillMaxWidth())
                 }
             }, perfil = { modificador ->
+                val cargarMesDemo = remember {
+                    val operacion: suspend (MesPerfil) -> List<AsistenciaDiaria> = { mes ->
+                        withContext(Dispatchers.Default) { asistenciaDeDemostracion(mes) }
+                    }
+                    operacion
+                }
+                val cargarLicenciasDemo = remember {
+                    val operacion: suspend (Int) -> List<SolicitudLicencia> = { anio ->
+                        withContext(Dispatchers.Default) { licenciasDeDemostracion(anio) }
+                    }
+                    operacion
+                }
                 PantallaPerfil(
                     "Juan Perez",
                     null,
                     demostracion = true,
                     modificador = modificador,
-                    cargarMes = { mes -> withContext(Dispatchers.Default) { asistenciaDeDemostracion(mes) } },
-                    cargarLicencias = { anio -> withContext(Dispatchers.Default) { licenciasDeDemostracion(anio) } },
+                    cargarMes = cargarMesDemo,
+                    cargarLicencias = cargarLicenciasDemo,
                 )
             }, alAbrirPerfil = viewModel::cancelarMarcacion)
         } else {

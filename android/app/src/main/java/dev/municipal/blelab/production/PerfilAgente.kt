@@ -1,5 +1,6 @@
 package dev.municipal.blelab.production
 
+import androidx.compose.runtime.Immutable
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -12,6 +13,7 @@ private val zonaUtc = TimeZone.getTimeZone("UTC")
 private val meses = listOf("Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre")
 private val formatoHora = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 
+@Immutable
 internal data class MesPerfil(val anio: Int, val numero: Int) {
     init { require(numero in 1..12) }
 
@@ -36,13 +38,16 @@ internal enum class EstadoLicencia(val codigo: String, val titulo: String) {
     DESCONOCIDA("", "Estado no disponible"),
 }
 
+@Immutable
 internal data class AsistenciaDiaria(
     val fecha: String, val estado: EstadoAsistencia?, val feriado: String? = null,
     val entrada: String? = null, val salida: String? = null,
 )
 
+@Immutable
 internal data class SolicitudLicencia(val id: String, val tipo: String, val desde: String, val hasta: String, val estado: EstadoLicencia)
 
+@Immutable
 internal data class DiaPerfil(
     val fecha: String, val numero: Int, val futuro: Boolean, val finDeSemana: Boolean,
     val estado: EstadoAsistencia?, val feriado: String?, val licencias: List<String>, val entrada: String?, val salida: String?,
