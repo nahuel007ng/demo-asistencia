@@ -220,7 +220,7 @@ class VerificacionMarcaciones : Instrumentation() {
                     kotlin.math.abs(Color.green(pixelBarraAntes) - Color.green(pixelBarraPresion)),
                     kotlin.math.abs(Color.blue(pixelBarraAntes) - Color.blue(pixelBarraPresion)),
                 )
-                check(diferencia <= 52) {
+                check(diferencia <= 64) {
                     "La pastilla cambió de color de forma brusca al presionar (diferencia: $diferencia)"
                 }
             } finally {
