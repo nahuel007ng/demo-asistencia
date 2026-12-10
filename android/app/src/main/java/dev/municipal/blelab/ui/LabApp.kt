@@ -62,15 +62,22 @@ fun LabApp(
                     }.distinctUntilChanged()
                 }.collectAsState(EstadoMarcacionLab())
                 Column(modificador) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
-                        AtajoDePrueba(onClick = {
-                            viewModel.cancelarMarcacion()
-                            herramienta = HerramientaDePrueba.KIOSCO
-                        }) { Icon(painterResource(R.drawable.ic_beacon), "Kiosco", modifier = Modifier.size(19.dp)) }
-                        AtajoDePrueba(onClick = {
-                            viewModel.cancelarMarcacion()
-                            herramienta = HerramientaDePrueba.LABORATORIO
-                        }) { Icon(Icons.Outlined.Science, "Laboratorio", modifier = Modifier.size(19.dp)) }
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        InterruptorTema()
+                        Row {
+                            AtajoDePrueba(onClick = {
+                                viewModel.cancelarMarcacion()
+                                herramienta = HerramientaDePrueba.KIOSCO
+                            }) { Icon(painterResource(R.drawable.ic_beacon), "Kiosco", modifier = Modifier.size(19.dp)) }
+                            AtajoDePrueba(onClick = {
+                                viewModel.cancelarMarcacion()
+                                herramienta = HerramientaDePrueba.LABORATORIO
+                            }) { Icon(Icons.Outlined.Science, "Laboratorio", modifier = Modifier.size(19.dp)) }
+                        }
                     }
                     CheckInScreen(estadoMarcacion, viewModel, onRequestPermissions, onOpenLocationSettings, Modifier.weight(1f).fillMaxWidth())
                 }

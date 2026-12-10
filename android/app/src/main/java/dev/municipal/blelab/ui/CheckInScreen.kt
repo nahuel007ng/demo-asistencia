@@ -2,11 +2,17 @@ package dev.municipal.blelab.ui
 
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,7 +27,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -111,21 +120,25 @@ private fun ResultPane(
     val accepted = phase == "accepted"
     val resultado = ResultadoFichada.laboratorio(phase, check.message)
     val reintento = resultado?.tono == TonoResultado.ERROR
-    MunicipalPage(modifier, action = {
-        MunicipalAction(
-            text = if (reintento) "Intentar de nuevo" else "Marcar",
-            enabled = !captureBusy && phase != "preparando",
-            onClick = { viewModel.startCheckIn(onRequestPermissions) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }) {
-        if (resultado != null) PanelResultadoFichada(resultado) else BrandLockup("Marcar asistencia")
+    val colores = TemaMunicipal.colores
+    val espacioBarra = LocalEspacioBarraInferior.current
+    val cuerpoMarcacion: @Composable ColumnScope.() -> Unit = {
+        if (resultado != null) {
+            PanelResultadoFichada(resultado)
+        } else {
+            Text(
+                "Marcar asistencia",
+                color = colores.texto,
+                style = MaterialTheme.typography.headlineLarge,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
         if (check.requiereAjustes) AccionAjustesDeLaApp()
         if (!state.ubicacionActiva) {
             Column {
                 Text(
                     "La ubicación del sistema está apagada. En varios Android el escaneo no arranca sin ella.",
-                    color = MunicipalColors.ink,
+                    color = colores.texto,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 TextButton(onClick = onOpenLocationSettings) { Text("Abrir ajustes de ubicación") }
@@ -137,16 +150,16 @@ private fun ResultPane(
                     if (!accepted) {
                         Text(
                             "Acercá el teléfono al kiosco y apuntá al QR.",
-                            color = MunicipalColors.ink,
+                            color = colores.texto,
                             style = MaterialTheme.typography.titleMedium,
                         )
                     } else {
                         check.qrText?.let {
-                            Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MunicipalColors.ink)
+                            Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = colores.texto)
                         }
                         Text(
                             "BLE ${formatCode(check.bleIdentifier)} · ventana ${check.step ?: "—"}",
-                            color = MunicipalColors.ink,
+                            color = colores.texto,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -154,14 +167,62 @@ private fun ResultPane(
             }
         }
         if (captureBusy) {
-            Text("La captura de laboratorio está en curso.", color = MunicipalColors.ink)
+            Text("La captura de laboratorio está en curso.", color = colores.texto)
+        }
+    }
+    val accion: @Composable () -> Unit = {
+        MunicipalAction(
+            text = if (reintento) "Intentar de nuevo" else "Marcar",
+            enabled = !captureBusy && phase != "preparando",
+            onClick = { viewModel.startCheckIn(onRequestPermissions) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    if (resultado == null) {
+        BoxWithConstraints(modifier.fillMaxSize()) {
+            val gutter = if (maxWidth < 360.dp) 12.dp else 20.dp
+            val compacto = maxHeight < 520.dp || LocalDensity.current.fontScale >= 1.3f
+            if (compacto) {
+                MunicipalPage(Modifier.fillMaxSize(), action = accion) {
+                    IsologotipoMunicipal(Modifier.align(Alignment.CenterHorizontally))
+                    cuerpoMarcacion()
+                }
+            } else {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    IsologotipoMunicipal(Modifier.padding(start = gutter, top = 16.dp, end = gutter))
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = gutter, end = gutter, top = 16.dp, bottom = 16.dp + espacioBarra),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                    ) {
+                        Column(
+                            Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            cuerpoMarcacion()
+                            accion()
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        MunicipalPage(modifier, action = accion) {
+            IsologotipoMunicipal(Modifier.align(Alignment.CenterHorizontally))
+            cuerpoMarcacion()
         }
     }
 }
 
 @Composable
 private fun StatusLine(icon: Int, label: String, seen: Boolean) {
-    val tint = if (seen) MunicipalColors.sky else MunicipalColors.muted
+    val colores = TemaMunicipal.colores
+    val tint = if (seen) colores.enlace else colores.secundario
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         Text(

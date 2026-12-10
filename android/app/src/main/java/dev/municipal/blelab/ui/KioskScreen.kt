@@ -3,6 +3,7 @@ package dev.municipal.blelab.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
@@ -21,17 +22,23 @@ import dev.municipal.blelab.core.Simulation
 import dev.municipal.blelab.session.LabUiState
 
 @Composable
+fun IsologotipoMunicipal(modifier: Modifier = Modifier) {
+    val recurso = if (TemaMunicipal.oscuro) R.drawable.isologotipo_catamarca else R.drawable.isologotipo_catamarca_color
+    Image(
+        painter = painterResource(recurso),
+        contentDescription = "Municipalidad de San Fernando del Valle de Catamarca",
+        modifier = modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(640f / 220f),
+        contentScale = ContentScale.Fit,
+    )
+}
+
+@Composable
 fun BrandLockup(title: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Image(
-            painter = painterResource(R.drawable.isologotipo_catamarca),
-            contentDescription = "Municipalidad de San Fernando del Valle de Catamarca",
-            modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 280.dp).fillMaxWidth(),
-            contentScale = ContentScale.Fit,
-        )
+        IsologotipoMunicipal(Modifier.align(Alignment.CenterHorizontally))
         Text(
             title,
-            color = MunicipalColors.ink,
+            color = TemaMunicipal.colores.texto,
             style = MaterialTheme.typography.headlineLarge,
             modifier = Modifier.semantics { heading() },
         )
@@ -63,7 +70,7 @@ fun KioskScreen(
             if (otherOnAir) {
                 Text(
                     "El emisor de laboratorio está en el aire. Detenelo en Laboratorio para usar el kiosco.",
-                    color = MunicipalColors.ink,
+                    color = TemaMunicipal.colores.texto,
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
