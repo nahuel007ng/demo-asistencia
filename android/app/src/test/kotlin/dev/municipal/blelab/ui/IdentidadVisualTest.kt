@@ -84,4 +84,33 @@ class IdentidadVisualTest {
         assertEquals(PaletaOscura.acento, colorResultado(TonoResultado.PENDIENTE))
         assertEquals(PaletaOscura.primario, colorResultado(TonoResultado.AVISO))
     }
+
+    @Test fun laBarraBlancaTieneContrasteParaPestanasActivaEInactiva() {
+        assertEquals(0xFFFFFF, PaletaBarraClara.fondo)
+        assertTrue(contrasteSrgb(PaletaBarraClara.activo, PaletaBarraClara.fondo) >= 4.5)
+        assertTrue(contrasteSrgb(PaletaBarraClara.inactivo, PaletaBarraClara.fondo) >= 4.5)
+    }
+
+    @Test fun laGotaDeNavegacionSeExpandeAlViajarYRespetaMovimientoReducido() {
+        val reposo = geometriaGotaNavegacion(activa = false, reducirMovimiento = false)
+        val viaje = geometriaGotaNavegacion(activa = true, reducirMovimiento = false)
+        val reducido = geometriaGotaNavegacion(activa = true, reducirMovimiento = true)
+        assertEquals(1f, reposo.escalaX)
+        assertEquals(1f, reposo.escalaY)
+        assertTrue(viaje.escalaX > 1.15f)
+        assertTrue(viaje.escalaY > 1.20f)
+        assertEquals(1f, reducido.escalaX)
+        assertEquals(1f, reducido.escalaY)
+    }
+
+    @Test fun laPosicionYElDestinoDeLaGotaRespetanLaDireccionDeLectura() {
+        assertEquals(0.25f, posicionGotaNavegacion(muestraPerfil = false, derechaAIzquierda = false))
+        assertEquals(0.75f, posicionGotaNavegacion(muestraPerfil = true, derechaAIzquierda = false))
+        assertEquals(0.75f, posicionGotaNavegacion(muestraPerfil = false, derechaAIzquierda = true))
+        assertEquals(0.25f, posicionGotaNavegacion(muestraPerfil = true, derechaAIzquierda = true))
+        assertEquals(false, pestanaDestinoDeArrastre(0.3f, derechaAIzquierda = false))
+        assertEquals(true, pestanaDestinoDeArrastre(0.7f, derechaAIzquierda = false))
+        assertEquals(true, pestanaDestinoDeArrastre(0.3f, derechaAIzquierda = true))
+        assertEquals(false, pestanaDestinoDeArrastre(0.7f, derechaAIzquierda = true))
+    }
 }

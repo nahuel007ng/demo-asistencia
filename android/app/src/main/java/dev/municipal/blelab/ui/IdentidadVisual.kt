@@ -86,3 +86,21 @@ internal fun relieveBoton(presion: Float, reducirMovimiento: Boolean): RelieveBo
     val movimiento = if (reducirMovimiento) 0f else presion
     return RelieveBoton(escala = 1f - 0.032f * movimiento, descenso = 2f * movimiento, sombra = 8f - 6f * presion)
 }
+
+internal object PaletaBarraClara {
+    const val fondo = 0xFFFFFF
+    const val activo = PaletaOscura.fondo
+    const val inactivo = 0x526071
+    const val borde = 0xCBD5E1
+}
+
+internal data class GeometriaGota(val escalaX: Float, val escalaY: Float)
+
+internal fun posicionGotaNavegacion(muestraPerfil: Boolean, derechaAIzquierda: Boolean): Float =
+    if (muestraPerfil.xor(derechaAIzquierda)) 0.75f else 0.25f
+
+internal fun geometriaGotaNavegacion(activa: Boolean, reducirMovimiento: Boolean): GeometriaGota =
+    if (activa && !reducirMovimiento) GeometriaGota(1.22f, 1.28f) else GeometriaGota(1f, 1f)
+
+internal fun pestanaDestinoDeArrastre(fraccion: Float, derechaAIzquierda: Boolean): Boolean =
+    (fraccion >= 0.5f).xor(derechaAIzquierda)

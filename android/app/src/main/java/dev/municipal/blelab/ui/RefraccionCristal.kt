@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -87,6 +88,38 @@ internal fun LenteCristal(
 }
 
 @Composable
+internal fun LenteGotaBarra(
+    modificador: Modifier,
+    barra: FondoOptico?,
+    desplazamiento: () -> Offset,
+    escalaX: () -> Float,
+    escalaY: () -> Float,
+    elevacion: () -> Float,
+) {
+    if (barra != null && Build.VERSION.SDK_INT >= 33 && !LocalReduceTransparency.current) {
+        GotaBarraRefractada(modificador, barra, desplazamiento, escalaX, escalaY, elevacion)
+    } else {
+        val solido = LocalReduceTransparency.current
+        Canvas(
+            modificador.graphicsLayer {
+                val posicion = desplazamiento()
+                translationX = posicion.x
+                translationY = posicion.y
+                this.scaleX = escalaX()
+                this.scaleY = escalaY()
+                shadowElevation = elevacion().dp.toPx()
+                ambientShadowColor = Color(0x33002454)
+                spotShadowColor = Color(0x45002454)
+                shape = CircleShape
+                clip = true
+            }.border(1.dp, colorSrgb(PaletaBarraClara.borde), CircleShape),
+        ) {
+            drawRect(colorSrgb(PaletaBarraClara.activo).copy(alpha = if (solido) 0.14f else 0.10f))
+        }
+    }
+}
+
+@Composable
 @RequiresApi(33)
 private fun CristalRefractado(
     modificador: Modifier, fondo: FondoOptico, iconos: FondoOptico?,
@@ -95,6 +128,7 @@ private fun CristalRefractado(
     val muestraFondo = rememberGraphicsLayer()
     val muestraIconos = if (iconos != null) rememberGraphicsLayer() else null
     val cristal = rememberGraphicsLayer()
+    val filtro = remember { RuntimeShader(REFRACCION_CRISTAL) }
     var origen by remember { mutableStateOf(Offset.Zero) }
     Box(modificador.onGloballyPositioned { origen = it.positionInRoot() }) {
         Box(Modifier.matchParentSize().graphicsLayer {
@@ -107,7 +141,7 @@ private fun CristalRefractado(
             if (size.width <= 0f || size.height <= 0f || fondo.tamano == IntSize.Zero) {
                 return@drawWithCache onDrawBehind {}
             }
-            val filtro = RuntimeShader(REFRACCION_CRISTAL).apply {
+            filtro.apply {
                 setFloatUniform("semiejes", size.width / 2, size.height / 2)
                 setFloatUniform("ampliacion", ampliacion)
                 setFloatUniform("reflejo", reflejo)
@@ -127,6 +161,53 @@ private fun CristalRefractado(
                 val posicion = origen + desplazamiento()
                 muestraFondo.moverMuestra(fondo.origen - posicion)
                 if (iconos != null && muestraIconos != null) muestraIconos.moverMuestra(iconos.origen - posicion)
+                drawLayer(cristal)
+            }
+        })
+    }
+}
+
+@Composable
+@RequiresApi(33)
+private fun GotaBarraRefractada(
+    modificador: Modifier,
+    barra: FondoOptico,
+    desplazamiento: () -> Offset,
+    escalaX: () -> Float,
+    escalaY: () -> Float,
+    elevacion: () -> Float,
+) {
+    val muestraBarra = rememberGraphicsLayer()
+    val cristal = rememberGraphicsLayer()
+    val filtro = remember { RuntimeShader(REFRACCION_GOTA_BARRA) }
+    var origen by remember { mutableStateOf(Offset.Zero) }
+    Box(modificador.onGloballyPositioned { origen = it.positionInRoot() }) {
+        Box(Modifier.matchParentSize().graphicsLayer {
+            val posicion = desplazamiento()
+            translationX = posicion.x
+            translationY = posicion.y
+            this.scaleX = escalaX()
+            this.scaleY = escalaY()
+            shadowElevation = elevacion().dp.toPx()
+            ambientShadowColor = Color(0x33002454)
+            spotShadowColor = Color(0x45002454)
+            shape = CircleShape
+            clip = true
+        }.drawWithCache {
+            if (size.width <= 0f || size.height <= 0f || barra.tamano == IntSize.Zero) {
+                return@drawWithCache onDrawBehind {}
+            }
+            filtro.setFloatUniform("semiejes", size.width / 2f, size.height / 2f)
+            val densidad = this
+            val direccion = layoutDirection
+            muestraBarra.record(densidad, direccion, barra.tamano) { drawLayer(barra.capa) }
+            cristal.record(densidad, direccion, IntSize(size.width.toInt(), size.height.toInt())) {
+                drawLayer(muestraBarra)
+            }
+            cristal.renderEffect = RenderEffect.createRuntimeShaderEffect(filtro, "fondo").asComposeRenderEffect()
+            onDrawBehind {
+                val posicion = origen + desplazamiento()
+                muestraBarra.moverMuestra(barra.origen - posicion)
                 drawLayer(cristal)
             }
         })
@@ -158,5 +239,46 @@ private const val REFRACCION_CRISTAL = """
         half intensidad = half(reflejo + borde * luz);
         half3 claro = mix(muestra.rgb, half3(0.80, 0.91, 1.0) * muestra.a, intensidad);
         return half4(claro, muestra.a);
+    }
+"""
+
+private const val REFRACCION_GOTA_BARRA = """
+    uniform shader fondo;
+    uniform float2 semiejes;
+
+    half4 main(float2 punto) {
+        float2 d = punto - semiejes;
+        float r = max(min(semiejes.x, semiejes.y), 1.0);
+        float anchoRecto = max(semiejes.x - r, 0.0);
+        float2 centroCurva = float2(clamp(d.x, -anchoRecto, anchoRecto), 0.0);
+        float2 desdeCentro = d - centroCurva;
+        float largo = max(length(desdeCentro), 0.001);
+        float2 normal = desdeCentro / largo;
+        float profundidad = r - largo;
+
+        float anchoBisel = max(r * 0.28, 3.0);
+        float factorBisel = clamp(1.0 - max(profundidad, 0.0) / anchoBisel, 0.0, 1.0);
+        float angulo = asin(clamp(factorBisel * 0.88, 0.0, 0.96));
+        float rayo = tan(angulo - asin(sin(angulo) / 1.48));
+        float2 refraccion = normal * rayo * anchoBisel * 1.15;
+
+        float2 uvInterior = semiejes + d * 0.93;
+        float2 muestraBase = uvInterior - refraccion;
+        float2 dispersion = normal * factorBisel * 2.1;
+
+        half rCanal = fondo.eval(muestraBase - dispersion).r;
+        half gCanal = fondo.eval(muestraBase).g;
+        half bCanal = fondo.eval(muestraBase + dispersion).b;
+        half aCanal = fondo.eval(muestraBase).a;
+
+        half3 vidrio = mix(half3(rCanal, gCanal, bCanal), half3(0.88, 0.94, 0.99) * aCanal, half(0.14));
+
+        float filo = exp(-pow((profundidad - 1.5) / 1.4, 2.0));
+        float luzSuperior = smoothstep(0.2, -0.9, d.y / r);
+        float luzInferior = smoothstep(-0.3, 0.9, d.y / r);
+
+        vidrio = mix(vidrio, half3(0.04, 0.16, 0.36) * aCanal, half(filo * (0.14 + 0.14 * luzInferior)));
+        vidrio += half3(1.0, 1.0, 1.0) * half(filo * 0.55 * luzSuperior * aCanal);
+        return half4(vidrio, aCanal);
     }
 """
