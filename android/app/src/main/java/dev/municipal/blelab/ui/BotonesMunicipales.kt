@@ -93,6 +93,7 @@ internal fun BotonCristal(
     val arrastreY = remember { Animatable(0f) }
     val luzToque = remember { Animatable(0f) }
     val destello = remember { Animatable(0f) }
+    val dispersionLuz = remember { Animatable(0f) }
     var puntoLuz by remember { mutableStateOf(Offset.Zero) }
     var tamano by remember { mutableStateOf(IntSize.Zero) }
 
@@ -103,18 +104,20 @@ internal fun BotonCristal(
             arrastreY.snapTo(0f)
             luzToque.snapTo(0f)
             destello.snapTo(0f)
+            dispersionLuz.snapTo(0f)
         }
     }
 
-    val alfaTenido = when {
-        reducirTransparencia -> 1f
-        Build.VERSION.SDK_INT >= 33 -> if (tono == TonoBotonCristal.ACENTO) 0.84f else 0.78f
-        else -> 0.94f
-    }
+    val alfaTenido = alfaTinteBotonCristal(
+        tono = tono,
+        oscuro = oscuro,
+        api33OMas = Build.VERSION.SDK_INT >= 33,
+        reducirTransparencia = reducirTransparencia,
+    )
     val tinteBoton = when (tono) {
         TonoBotonCristal.PRIMARIO -> colorSrgb(PaletaOscura.primario).copy(alpha = alfaTenido)
         TonoBotonCristal.ACENTO -> colorSrgb(PaletaOscura.acento).copy(alpha = alfaTenido)
-        TonoBotonCristal.CLARO -> if (oscuro) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.62f)
+        TonoBotonCristal.CLARO -> Color.White.copy(alpha = alfaTenido)
     }
     val bordeRespaldo = when (tono) {
         TonoBotonCristal.PRIMARIO -> colorSrgb(PaletaOscura.primario).copy(alpha = 0.45f)
@@ -125,12 +128,19 @@ internal fun BotonCristal(
         TonoBotonCristal.PRIMARIO, TonoBotonCristal.ACENTO -> colorSrgb(PaletaOscura.superficie)
         TonoBotonCristal.CLARO -> if (oscuro) colorSrgb(PaletaOscura.texto) else colorSrgb(PaletaClara.texto)
     }
+    val usaShader = fondo != null && Build.VERSION.SDK_INT >= 33 && !reducirTransparencia
     val bordeExterior = Modifier.border(
-        width = 1.dp,
+        width = if (usaShader) 0.75.dp else 1.dp,
         brush = Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (tono == TonoBotonCristal.CLARO) (if (oscuro) 0.34f else 0.72f) else 0.44f),
-                bordeRespaldo,
+                Color.White.copy(
+                    alpha = when {
+                        tono == TonoBotonCristal.CLARO -> if (oscuro) 0.34f else 0.72f
+                        usaShader -> 0.52f
+                        else -> 0.44f
+                    },
+                ),
+                if (usaShader && tono != TonoBotonCristal.CLARO) bordeRespaldo.copy(alpha = 0.28f) else bordeRespaldo,
             ),
         ),
         shape = CircleShape,
@@ -165,10 +175,16 @@ internal fun BotonCristal(
                         presion.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 256f))
                     }
                     corrutinas.launch {
-                        luzToque.animateTo(1f, tween(140))
+                        luzToque.animateTo(1f, tween(160))
                     }
                     corrutinas.launch {
-                        destello.animateTo(1f, tween(90))
+                        destello.animateTo(1f, tween(70))
+                    }
+                    corrutinas.launch {
+                        if (destello.value < 0.08f) {
+                            dispersionLuz.snapTo(0f)
+                        }
+                        dispersionLuz.animateTo(0.45f, tween(220))
                     }
                     try {
                         while (true) {
@@ -184,6 +200,10 @@ internal fun BotonCristal(
                                 break
                             }
                             ultimo = cambio.position
+                            puntoLuz = Offset(
+                                ((ultimo.x / ancho) * 2f - 1f).coerceIn(-1f, 1f),
+                                ((ultimo.y / alto) * 2f - 1f).coerceIn(-1f, 1f),
+                            )
                             if (!reducirMovimiento) {
                                 val dx = cambio.position.x - inicio.position.x
                                 val dy = cambio.position.y - inicio.position.y
@@ -204,10 +224,13 @@ internal fun BotonCristal(
                             arrastreY.animateTo(0f, spring(dampingRatio = 0.52f, stiffness = 220f))
                         }
                         corrutinas.launch {
-                            luzToque.animateTo(0f, tween(380))
+                            luzToque.animateTo(0f, tween(400))
                         }
                         corrutinas.launch {
-                            destello.animateTo(0f, tween(300))
+                            destello.animateTo(0f, tween(360))
+                        }
+                        corrutinas.launch {
+                            dispersionLuz.animateTo(1f, tween(380))
                         }
                     }
                     val tolerancia = with(densidad) { 32.dp.toPx() }
@@ -266,6 +289,7 @@ internal fun BotonCristal(
                     oscuro = oscuro,
                     luzToque = { luzToque.value },
                     destelloToque = { destello.value },
+                    dispersionLuz = { dispersionLuz.value },
                     puntoLuz = { puntoLuz },
                 )
             }
