@@ -163,25 +163,58 @@ class VerificacionMarcaciones : Instrumentation() {
         runOnMainSync { actividad.finish() }
     }
 
-    private fun verificarContinuidadBarra() {
+    private fun verificarBarraFlotanteSinFondoPresionado() {
         val pestana = comprobarPestanaMarcar(checkNotNull(uiAutomation.rootInActiveWindow))
-        val etiqueta = Rect().also(pestana::getBoundsInScreen)
+        val cajaPestana = generateSequence(pestana) { it.parent }.firstOrNull { it.isClickable } ?: pestana.parent ?: pestana
+        val areaCaja = Rect().also(cajaPestana::getBoundsInScreen)
         val densidad = targetContext.resources.displayMetrics.density
-        val bordeSuperior = etiqueta.top - (42 * densidad).toInt()
-        val distancia = (7 * densidad).toInt()
-        val x = distancia
+        val xBlanco = areaCaja.right - (2 * densidad).toInt()
+        val yBlanco = areaCaja.centerY()
+        val xFondo = (4 * densidad).toInt()
+        val yFondo = areaCaja.top - (18 * densidad).toInt()
         val captura = checkNotNull(uiAutomation.takeScreenshot())
+        val pixelBarraAntes: Int
         try {
-            val pantalla = captura.getPixel(x, bordeSuperior - distancia)
-            val barra = captura.getPixel(x, bordeSuperior + distancia)
-            val diferencia = maxOf(
-                kotlin.math.abs(Color.red(pantalla) - Color.red(barra)),
-                kotlin.math.abs(Color.green(pantalla) - Color.green(barra)),
-                kotlin.math.abs(Color.blue(pantalla) - Color.blue(barra)),
-            )
-            check(diferencia <= 5) { "La barra corta el fondo municipal (diferencia de color: $diferencia)" }
+            pixelBarraAntes = captura.getPixel(xBlanco, yBlanco)
+            val pixelFondo = captura.getPixel(xFondo, yFondo)
+            check(Color.red(pixelBarraAntes) >= 235 && Color.green(pixelBarraAntes) >= 235 && Color.blue(pixelBarraAntes) >= 235) {
+                "La barra no es blanca: rgb=(${Color.red(pixelBarraAntes)}, ${Color.green(pixelBarraAntes)}, ${Color.blue(pixelBarraAntes)})"
+            }
+            check(Color.blue(pixelFondo) > Color.red(pixelFondo) + 35 && Color.red(pixelFondo) < 40) {
+                "No se distingue el fondo azul municipal fuera de la barra"
+            }
         } finally {
             captura.recycle()
+        }
+        val inicio = SystemClock.uptimeMillis()
+        fun enviarToque(accion: Int) {
+            val evento = MotionEvent.obtain(inicio, SystemClock.uptimeMillis(), accion, areaCaja.exactCenterX(), areaCaja.exactCenterY(), 0)
+            evento.source = InputDevice.SOURCE_TOUCHSCREEN
+            try {
+                check(uiAutomation.injectInputEvent(evento, true))
+            } finally {
+                evento.recycle()
+            }
+        }
+        enviarToque(MotionEvent.ACTION_DOWN)
+        try {
+            SystemClock.sleep(120)
+            val capturaPresion = checkNotNull(uiAutomation.takeScreenshot())
+            try {
+                val pixelBarraPresion = capturaPresion.getPixel(xBlanco, yBlanco)
+                val diferencia = maxOf(
+                    kotlin.math.abs(Color.red(pixelBarraAntes) - Color.red(pixelBarraPresion)),
+                    kotlin.math.abs(Color.green(pixelBarraAntes) - Color.green(pixelBarraPresion)),
+                    kotlin.math.abs(Color.blue(pixelBarraAntes) - Color.blue(pixelBarraPresion)),
+                )
+                check(diferencia <= 12) {
+                    "El fondo de la pestaña cambió de color al presionar (diferencia: $diferencia)"
+                }
+            } finally {
+                capturaPresion.recycle()
+            }
+        } finally {
+            enviarToque(MotionEvent.ACTION_CANCEL)
         }
     }
 
@@ -212,7 +245,7 @@ class VerificacionMarcaciones : Instrumentation() {
                 "El isologotipo no quedó centrado"
             }
             check(marca.centerY() < pantalla.heightPixels / 3) { "El isologotipo no quedó en la parte superior" }
-            verificarContinuidadBarra()
+            verificarBarraFlotanteSinFondoPresionado()
             guardarCaptura("marcar-colores")
             tocar("Kiosco")
             esperar("Kiosco de asistencia")
@@ -222,6 +255,7 @@ class VerificacionMarcaciones : Instrumentation() {
             tocar("Volver a Marcar")
             tocar("Perfil")
             esperar("Datos de demostración")
+            check(buscar("Marcar asistencia") == null) { "La pestaña Marcar sigue visible en accesibilidad al abrir Perfil" }
             esperar("Juan Perez")
             esperar("Foto de Juan Perez")
             check(buscar("Asistencia") == null) { "El calendario todavía muestra un título" }
@@ -233,10 +267,11 @@ class VerificacionMarcaciones : Instrumentation() {
             esperar("Feriado")
             esperar("Licencia aprobada")
             check(buscar("Sáb y dom · Fin de semana") == null)
-            verificarContinuidadBarra()
+            verificarBarraFlotanteSinFondoPresionado()
             guardarCaptura("calendario-colores")
             tocar("Marcar")
             esperar("Marcar asistencia")
+            check(buscar("Datos de demostración") == null) { "La pestaña Perfil sigue visible en accesibilidad al volver a Marcar" }
         }
 
         val hoy = fechaMunicipal()

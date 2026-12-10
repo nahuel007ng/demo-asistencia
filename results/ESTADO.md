@@ -1,5 +1,22 @@
 # Estado del proyecto — Sistema de asistencia municipal
 
+## Verificación de la barra blanca Liquid Glass y optimización de Android
+
+El 9 de diciembre de 2026 se separó la barra inferior de Android en una cápsula blanca flotante con bordes redondeados y gota Liquid Glass. Las pestañas eliminaron el sombreado rectangular al presionar y mantuvieron el fondo blanco sin cambio de color. La gota se desliza y expande entre `Marcar` y `Perfil` al tocar o arrastrar horizontalmente.
+
+Se eliminaron las recomposiciones periódicas en reposo, el montaje destructivo de pestañas, los envoltorios `FondoCristal` sin botones, la recompilación repetida de shaders y el análisis QR en el hilo principal.
+
+Pasaron las pruebas del núcleo, las pruebas unitarias de ambas variantes Android y las tres pruebas instrumentadas de `VerificacionMarcaciones` en `Pixel_4` con Android 16. La prueba táctil comprobó que la barra blanca mantiene su color durante una pulsación sostenida (`ACTION_DOWN`) y que la pestaña inactiva queda oculta para accesibilidad. El arrastre horizontal sobre la barra cambió entre `Marcar` y `Perfil`.
+
+En el mismo emulador `Pixel_4` con animaciones a 1× y sin grabar pantalla se repitieron tres pasadas de `dumpsys gfxinfo`:
+
+| Recorrido | P95 anterior | P95 nuevo | Cuadros fuera de plazo nuevos | Cuadros fuera de plazo (`legacy`) |
+| --- | ---: | ---: | ---: | ---: |
+| Marcar ↔ Perfil (20 cambios) | 451,44 ms | 34 ms | 5,19 % | 80,64 % (antes 77,92 %) |
+| Abrir y cancelar el escáner (10 ciclos) | 61,41 ms | 150 ms | 14,84 % | 85,60 % (antes 95,45 %) |
+
+En `Marcar ↔ Perfil`, el `P95` varió entre `32` y `57 ms` y el `P50` quedó en `22 ms`. En el escáner, el `P50` quedó en `25 ms` sobre `239` a `257` cuadros medidos por pasada (la medición previa solo había registrado entre `19` y `22` cuadros válidos). Queda pendiente medir la fluidez en un teléfono físico.
+
 ## Verificación de la refracción y la lente de navegación
 
 El 9 de diciembre de 2026 pasaron las pruebas unitarias y las tres instrumentadas de cada variante Android en un Pixel 4 virtual con Android 36.1. La prueba de refracción cambió el color del fondo durante la ejecución. Confirmó que el botón tomó el color nuevo y desplazó el borde entre los colores. La revisión en el emulador comprobó el cambio entre Marcar y Perfil y la posición de la lente durante el recorrido.
