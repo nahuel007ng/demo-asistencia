@@ -163,7 +163,7 @@ class VerificacionMarcaciones : Instrumentation() {
         runOnMainSync { actividad.finish() }
     }
 
-    private fun verificarBarraFlotanteSinFondoPresionado() {
+    private fun verificarBarraFlotanteSinFondoPresionado(oscuro: Boolean = true) {
         val pestana = comprobarPestanaMarcar(checkNotNull(uiAutomation.rootInActiveWindow))
         val cajaPestana = generateSequence(pestana) { it.parent }.firstOrNull { it.isClickable } ?: pestana.parent ?: pestana
         val areaCaja = Rect().also(cajaPestana::getBoundsInScreen)
@@ -180,8 +180,14 @@ class VerificacionMarcaciones : Instrumentation() {
             check(Color.red(pixelBarraAntes) >= 235 && Color.green(pixelBarraAntes) >= 235 && Color.blue(pixelBarraAntes) >= 235) {
                 "La barra no es blanca: rgb=(${Color.red(pixelBarraAntes)}, ${Color.green(pixelBarraAntes)}, ${Color.blue(pixelBarraAntes)})"
             }
-            check(Color.blue(pixelFondo) > Color.red(pixelFondo) + 35 && Color.red(pixelFondo) < 40) {
-                "No se distingue el fondo azul municipal fuera de la barra"
+            if (oscuro) {
+                check(Color.blue(pixelFondo) > Color.red(pixelFondo) + 35 && Color.red(pixelFondo) < 40) {
+                    "No se distingue el fondo azul municipal fuera de la barra"
+                }
+            } else {
+                check(Color.red(pixelFondo) >= 235 && Color.green(pixelFondo) >= 235 && Color.blue(pixelFondo) >= 235) {
+                    "No se distingue el fondo blanco en modo claro"
+                }
             }
         } finally {
             captura.recycle()
@@ -229,7 +235,31 @@ class VerificacionMarcaciones : Instrumentation() {
         return checkNotNull(recorrer(raiz)) { "No apareció la pestaña Marcar" }
     }
 
+    private fun esperarFondo(oscuro: Boolean) {
+        val pantalla = targetContext.resources.displayMetrics
+        val x = (4 * pantalla.density).toInt()
+        val y = pantalla.heightPixels / 2
+        val limite = SystemClock.elapsedRealtime() + 2_000
+        do {
+            val captura = checkNotNull(uiAutomation.takeScreenshot())
+            try {
+                val pixel = captura.getPixel(x, y)
+                val coincide = if (oscuro) {
+                    Color.blue(pixel) > Color.red(pixel) + 35 && Color.red(pixel) < 40
+                } else {
+                    Color.red(pixel) >= 235 && Color.green(pixel) >= 235 && Color.blue(pixel) >= 235
+                }
+                if (coincide) return
+            } finally {
+                captura.recycle()
+            }
+            SystemClock.sleep(40)
+        } while (SystemClock.elapsedRealtime() < limite)
+        error(if (oscuro) "El fondo no cambió a modo oscuro" else "El fondo no cambió a modo claro")
+    }
+
     private fun verificarPerfil() {
+        targetContext.getSharedPreferences("preferencias_tema", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         val actividad = startActivitySync(Intent(targetContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
         if (!BuildConfig.INTEGRACION_ASISTENCIA) {
@@ -245,8 +275,24 @@ class VerificacionMarcaciones : Instrumentation() {
                 "El isologotipo no quedó centrado"
             }
             check(marca.centerY() < pantalla.heightPixels / 3) { "El isologotipo no quedó en la parte superior" }
-            verificarBarraFlotanteSinFondoPresionado()
+            val tituloMarcar = limites("Marcar asistencia")
+            check(tituloMarcar.top - marca.bottom >= (36 * pantalla.density).toInt()) {
+                "El bloque de marcación quedó pegado al isologotipo"
+            }
+            verificarBarraFlotanteSinFondoPresionado(oscuro = true)
             guardarCaptura("marcar-colores")
+            tocar("Modo claro")
+            esperarFondo(oscuro = false)
+            verificarBarraFlotanteSinFondoPresionado(oscuro = false)
+            guardarCaptura("marcar-claro")
+            tocar("Perfil")
+            esperar("Datos de demostración")
+            check(buscar("Marcar asistencia") == null) { "La pestaña Marcar sigue visible en accesibilidad al abrir Perfil" }
+            guardarCaptura("perfil-claro")
+            tocar("Marcar")
+            esperar("Marcar asistencia")
+            tocar("Modo oscuro")
+            esperarFondo(oscuro = true)
             tocar("Kiosco")
             esperar("Kiosco de asistencia")
             tocar("Volver a Marcar")
@@ -267,7 +313,7 @@ class VerificacionMarcaciones : Instrumentation() {
             esperar("Feriado")
             esperar("Licencia aprobada")
             check(buscar("Sáb y dom · Fin de semana") == null)
-            verificarBarraFlotanteSinFondoPresionado()
+            verificarBarraFlotanteSinFondoPresionado(oscuro = true)
             guardarCaptura("calendario-colores")
             tocar("Marcar")
             esperar("Marcar asistencia")

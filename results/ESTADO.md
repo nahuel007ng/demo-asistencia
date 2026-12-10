@@ -1,5 +1,19 @@
 # Estado del proyecto — Sistema de asistencia municipal
 
+## Verificación del modo claro/oscuro SFVC, isologotipo separado y barra flotante
+
+El 9 de diciembre de 2026 se eliminó la caja detrás de la barra inferior blanca para que el contenido fluya por detrás en `Marcar` y `Perfil`. Se separó el isologotipo en la parte superior y se centró verticalmente el bloque de marcación. Se suavizó la transición de la gota Liquid Glass con un resorte continuo y deformación ligada a la velocidad. Se agregó el modo claro/oscuro según `branding-software-sfvc.md` con un interruptor Liquid Glass en la parte superior izquierda y persistencia local.
+
+Pasaron las pruebas del núcleo, las pruebas unitarias de ambas variantes Android y las tres pruebas instrumentadas de `VerificacionMarcaciones` en `Pixel_4` con Android 16 (variantes `laboratorio` e `integracion`). Las pruebas comprobaron la separación vertical del isologotipo, el cambio entre modo oscuro y claro, la persistencia de la preferencia al reiniciar la app y las capturas visuales de ambos temas.
+
+En `Pixel_4` con animaciones a 1× y sin grabar pantalla se repitieron tres pasadas de 20 cambios `Marcar ↔ Perfil` con `dumpsys gfxinfo`:
+
+| Recorrido | P50 | P95 | P99 | Cuadros fuera de plazo | Cuadros fuera de plazo (`legacy`) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Marcar ↔ Perfil (barra flotante y gota continua) | 24 ms | 30 ms | 34 ms | 6,96 % | 75,22 % |
+
+Queda pendiente medir la fluidez en un teléfono físico.
+
 ## Verificación de la barra blanca Liquid Glass y optimización de Android
 
 El 9 de diciembre de 2026 se separó la barra inferior de Android en una cápsula blanca flotante con bordes redondeados y gota Liquid Glass. Las pestañas eliminaron el sombreado rectangular al presionar y mantuvieron el fondo blanco sin cambio de color. La gota se desliza y expande entre `Marcar` y `Perfil` al tocar o arrastrar horizontalmente.
