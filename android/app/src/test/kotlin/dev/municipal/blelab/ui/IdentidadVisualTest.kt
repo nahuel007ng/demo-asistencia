@@ -201,4 +201,38 @@ class IdentidadVisualTest {
         assertEquals(listOf(MesPerfil(2026, 11)), mesesParaPrecargar(MesPerfil(2026, 12)))
         assertEquals(listOf(MesPerfil(2026, 5), MesPerfil(2026, 7)), mesesParaPrecargar(MesPerfil(2026, 6)))
     }
+
+    @Test fun laPaletaDelSwitchCumpleContrasteEnModoClaroYOscuro() {
+        val pares = listOf(
+            PaletaSwitchTema.textoClaro to PaletaSwitchTema.pistaClara,
+            PaletaSwitchTema.iconoSolClaro to PaletaSwitchTema.perillaClara,
+            PaletaSwitchTema.textoOscuro to PaletaSwitchTema.pistaOscura,
+            PaletaSwitchTema.iconoLunaOscuro to PaletaSwitchTema.perillaOscura,
+        )
+        assertTrue(pares.all { (texto, fondo) -> contrasteSrgb(texto, fondo) >= 4.5 })
+    }
+
+    @Test fun laLenteDelSwitchCreceA155YRespetaMovimientoReducido() {
+        assertEquals(GeometriaGota(1f, 1f), geometriaLenteSwitch(0f, reducirMovimiento = false))
+        val abierta = geometriaLenteSwitch(1f, reducirMovimiento = false)
+        assertEquals(1.55f, abierta.escalaX, 0.001f)
+        assertEquals(1.55f, abierta.escalaY, 0.001f)
+        assertEquals(GeometriaGota(1f, 1f), geometriaLenteSwitch(1f, reducirMovimiento = true))
+    }
+
+    @Test fun elMargenDelSwitchCubreLaHinchazon155() {
+        val margen = margenLenteSwitchDp(anchoPerillaDp = 42f, altoPerillaDp = 30f)
+        assertTrue(margen.xDp >= 42f * 0.275f + 12f)
+        assertTrue(margen.yDp >= 30f * 0.275f + 16f)
+    }
+
+    @Test fun elDestinoDelSwitchRespondeAToqueArrastreYFlick() {
+        assertEquals(true, destinoSwitchPorGesto(actual = false, movido = false, posicionFinal = 0f, velocidadPxMs = 0f, derechaAIzquierda = false))
+        assertEquals(false, destinoSwitchPorGesto(actual = true, movido = false, posicionFinal = 1f, velocidadPxMs = 0f, derechaAIzquierda = false))
+        assertEquals(true, destinoSwitchPorGesto(actual = false, movido = true, posicionFinal = 0.2f, velocidadPxMs = 0.15f, derechaAIzquierda = false))
+        assertEquals(false, destinoSwitchPorGesto(actual = true, movido = true, posicionFinal = 0.8f, velocidadPxMs = -0.15f, derechaAIzquierda = false))
+        assertEquals(false, destinoSwitchPorGesto(actual = false, movido = true, posicionFinal = 0.2f, velocidadPxMs = 0.15f, derechaAIzquierda = true))
+        assertEquals(true, destinoSwitchPorGesto(actual = false, movido = true, posicionFinal = 0.65f, velocidadPxMs = 0.02f, derechaAIzquierda = false))
+        assertEquals(false, destinoSwitchPorGesto(actual = false, movido = true, posicionFinal = 0.65f, velocidadPxMs = 0.02f, derechaAIzquierda = true))
+    }
 }

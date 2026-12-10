@@ -221,3 +221,40 @@ internal fun deformacionBotonCristal(
 
 internal fun mesesParaPrecargar(mesVisible: MesPerfil): List<MesPerfil> =
     listOfNotNull(mesVisible.desplazar(-1), mesVisible.desplazar(1))
+
+internal object PaletaSwitchTema {
+    const val pistaClara = 0x5E6D82
+    const val perillaClara = 0xFFFFFF
+    const val textoClaro = 0xFFFFFF
+    const val iconoSolClaro = PaletaClara.institucional
+    const val pistaOscura = 0x162235
+    const val perillaOscura = 0x24344D
+    const val textoOscuro = PaletaOscura.secundario
+    const val iconoLunaOscuro = 0xFFFFFF
+}
+
+internal fun geometriaLenteSwitch(progresoApertura: Float, reducirMovimiento: Boolean): GeometriaGota {
+    if (reducirMovimiento) return GeometriaGota(1f, 1f)
+    val t = progresoApertura.coerceIn(0f, 1f)
+    val escala = 1f + 0.55f * t
+    return GeometriaGota(escalaX = escala, escalaY = escala)
+}
+
+internal fun margenLenteSwitchDp(anchoPerillaDp: Float, altoPerillaDp: Float): DesfaseOptico =
+    DesfaseOptico(
+        xDp = anchoPerillaDp * 0.275f + 14f,
+        yDp = altoPerillaDp * 0.275f + 18f,
+    )
+
+internal fun destinoSwitchPorGesto(
+    actual: Boolean,
+    movido: Boolean,
+    posicionFinal: Float,
+    velocidadPxMs: Float,
+    derechaAIzquierda: Boolean,
+): Boolean {
+    if (!movido) return !actual
+    val velocidadVisual = if (derechaAIzquierda) -velocidadPxMs else velocidadPxMs
+    if (abs(velocidadVisual) >= 0.11f) return velocidadVisual > 0f
+    return (posicionFinal > 0.5f).xor(derechaAIzquierda)
+}
