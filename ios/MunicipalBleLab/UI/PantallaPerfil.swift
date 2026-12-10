@@ -84,6 +84,7 @@ private struct PerfilDelAnio: View {
     @Environment(\.accessibilityReduceMotion) private var reducirMovimiento
     @State private var mes: Int
     @State private var asistencia: [MesPerfil: ConsultaPerfil<[AsistenciaDiaria]>] = [:]
+    @State private var enCurso: Set<MesPerfil> = []
     @State private var licencias = ConsultaPerfil<[SolicitudLicencia]>()
     @State private var reintentarMes = 0
     @State private var reintentarLicencias = 0
@@ -137,7 +138,7 @@ private struct PerfilDelAnio: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 324)
+                .frame(height: 326)
             }
             leyenda
         }
@@ -230,13 +231,38 @@ private struct PerfilDelAnio: View {
         .municipalGlass()
     }
 
+    @MainActor
     private func consultarMes(_ mes: MesPerfil) async {
-        asistencia[mes] = ConsultaPerfil()
+        let ok = await asegurarMes(mes, forzar: asistencia[mes]?.datos == nil)
+        guard ok, !Task.isCancelled else { return }
+        let vecinos = mesesParaPrecargar(mes)
+        await withTaskGroup(of: Void.self) { grupo in
+            for vecino in vecinos {
+                grupo.addTask {
+                    await asegurarMes(vecino, forzar: false)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    @discardableResult
+    private func asegurarMes(_ mes: MesPerfil, forzar: Bool) async -> Bool {
+        if !forzar, asistencia[mes]?.datos != nil { return true }
+        guard !enCurso.contains(mes) else { return false }
+        enCurso.insert(mes)
+        defer { enCurso.remove(mes) }
+        if asistencia[mes] == nil || asistencia[mes]?.fallo == true {
+            asistencia[mes] = ConsultaPerfil()
+        }
         do {
             let datos = try await cargarMes(mes)
-            if !Task.isCancelled { asistencia[mes] = ConsultaPerfil(datos: datos) }
+            guard !Task.isCancelled else { return false }
+            asistencia[mes] = ConsultaPerfil(datos: datos)
+            return true
         } catch {
             if !Task.isCancelled { asistencia[mes] = ConsultaPerfil(fallo: true) }
+            return false
         }
     }
 

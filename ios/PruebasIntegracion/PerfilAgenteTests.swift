@@ -46,4 +46,13 @@ final class PerfilAgenteTests: XCTestCase {
         XCTAssertThrowsError(try leerAsistenciaPerfil(["dias": [dia]], mes: MesPerfil(anio: 2026, numero: 4)))
         XCTAssertThrowsError(try leerAsistenciaPerfil(["dias": [dia, dia]], mes: mes))
     }
+
+    func testMesesParaPrecargarIncluyeVecinosValidos() {
+        XCTAssertEqual(mesesParaPrecargar(MesPerfil(anio: 2026, numero: 1)), [MesPerfil(anio: 2026, numero: 2)])
+        XCTAssertEqual(mesesParaPrecargar(MesPerfil(anio: 2026, numero: 12)), [MesPerfil(anio: 2026, numero: 11)])
+        XCTAssertEqual(
+            mesesParaPrecargar(MesPerfil(anio: 2026, numero: 6)),
+            [MesPerfil(anio: 2026, numero: 5), MesPerfil(anio: 2026, numero: 7)]
+        )
+    }
 }

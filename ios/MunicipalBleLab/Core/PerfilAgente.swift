@@ -19,6 +19,10 @@ struct MesPerfil: Hashable {
     func fecha(_ dia: Int) -> String { clave + String(format: "-%02d", dia) }
 }
 
+func mesesParaPrecargar(_ mesVisible: MesPerfil) -> [MesPerfil] {
+    [mesVisible.desplazar(-1), mesVisible.desplazar(1)].compactMap { $0 }
+}
+
 enum EstadoAsistencia: String, CaseIterable {
     case correcta = "asistencia_correcta", tardanza, ausencia
 
