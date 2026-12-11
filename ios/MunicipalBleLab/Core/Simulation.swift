@@ -42,7 +42,7 @@ struct CheckInView: Equatable {
 enum CheckInCopy {
     static let success = "Ingreso correcto"
     static let retry = "No se pudo marcar. Intentá de nuevo."
-    static let assisted = "Si sigue sin poder, pedile al encargado una fichada asistida. Podés intentar otra vez."
+    static let assisted = "Si sigue sin poder, pedile al encargado una marcación asistida. Podés intentar otra vez."
     static let listening = "Escuchando el QR y el BLE"
 }
 

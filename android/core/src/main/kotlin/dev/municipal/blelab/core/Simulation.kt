@@ -45,7 +45,7 @@ data class CheckInView(
 object CheckInCopy {
     const val SUCCESS = "Ingreso correcto"
     const val RETRY = "No se pudo marcar. Intentá de nuevo."
-    const val ASSISTED = "Si sigue sin poder, pedile al encargado una fichada asistida. Podés intentar otra vez."
+    const val ASSISTED = "Si sigue sin poder, pedile al encargado una marcación asistida. Podés intentar otra vez."
     const val LISTENING = "Escuchando el QR y el BLE"
 }
 

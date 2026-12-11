@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.BleLab" parent="android:Theme.Material.NoActionBar" />
+    <color name="fondo_municipal">#002454</color>
+    <style name="Tema.Municipal.Base" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fondo_municipal</item>
+        <item name="android:statusBarColor">@color/fondo_municipal</item>
+        <item name="android:navigationBarColor">@color/fondo_municipal</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="Theme.BleLab" parent="Tema.Municipal.Base" />
 </resources>

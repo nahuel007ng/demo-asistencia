@@ -14,11 +14,32 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "dev.municipal.blelab.VerificacionMarcaciones"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+        }
+    }
+
+    flavorDimensions += "ambiente"
+    productFlavors {
+        create("laboratorio") {
+            dimension = "ambiente"
+            buildConfigField("boolean", "INTEGRACION_ASISTENCIA", "false")
+            buildConfigField("String", "ORIGEN_ASISTENCIA", "\"\"")
+        }
+        create("integracion") {
+            dimension = "ambiente"
+            applicationIdSuffix = ".pruebas"
+            resValue("string", "app_name", "Asistencia · Pruebas")
+            val origen = providers.gradleProperty("origenAsistenciaPruebas").orElse("").get()
+            require(origen.isEmpty() || origen.matches(Regex("https://[A-Za-z0-9.-]+(?::[0-9]+)?/?"))) {
+                "Indicá un origen HTTPS sin ruta en origenAsistenciaPruebas."
+            }
+            buildConfigField("boolean", "INTEGRACION_ASISTENCIA", "true")
+            buildConfigField("String", "ORIGEN_ASISTENCIA", "\"$origen\"")
         }
     }
 
@@ -29,6 +50,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

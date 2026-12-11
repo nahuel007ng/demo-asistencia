@@ -13,7 +13,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>BLE Lab lee el QR del kiosco para armar la fichada de laboratorio. No guarda la imagen.</string>
+	<string>BLE Lab lee el QR del kiosco para armar la marcación de laboratorio. No guarda la imagen.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>BLE Lab escanea anuncios Bluetooth de baja energía para medir la recepción de identificadores rotativos. No se conecta a dispositivos ni transmite datos.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
@@ -22,6 +22,8 @@
 	<string>BLE Lab usa la ubicación mientras la app está abierta para detectar balizas iBeacon y medir si iOS entrega los códigos rotativos. No se guarda la posición.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

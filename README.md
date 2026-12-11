@@ -2,11 +2,31 @@
 
 Laboratorio nativo del sistema de asistencia del municipio de Catamarca. Mide, en dispositivos físicos, si un identificador BLE que cambia cada 15 segundos se puede emitir desde Android y recibir en Android e iOS durante una fichada corta, con la pantalla encendida.
 
-El diseño del sistema está en [`assets/Especificacion_Sistema_Asistencia_Municipal.md`](assets/Especificacion_Sistema_Asistencia_Municipal.md). Las mediciones del 25 de octubre de 2026 están en [`results/INFORME.md`](results/INFORME.md). El estado del proyecto y los pasos siguientes están en [`results/ESTADO.md`](results/ESTADO.md).
+El diseño del sistema está en [`assets/Especificacion_Sistema_Asistencia_Municipal.md`](assets/Especificacion_Sistema_Asistencia_Municipal.md). Las mediciones del 25 de octubre de 2026 están en [`results/INFORME.md`](results/INFORME.md). Las conclusiones de la demo están en [`results/INFORME_FINAL.md`](results/INFORME_FINAL.md). El estado del proyecto y los pasos siguientes están en [`results/ESTADO.md`](results/ESTADO.md).
 
-Este repositorio es la app de laboratorio, no la aplicación municipal ni la API. La demo ya medida clasifica el BLE con el índice de la ventana UTC. El modo Kiosco suma el QR con un secreto mock. El receptor lee el QR y el BLE, y un mock en el teléfono comprueba el par. No hay llamada a un servidor. El detalle está en [`results/ESTADO.md`](results/ESTADO.md).
+La demo medida clasifica el BLE con el índice de la ventana UTC y el modo Kiosco simula la fichada con un secreto mock. Los componentes del contrato productivo se conectan mediante la integración municipal. El estado de ambos flujos está en [`results/ESTADO.md`](results/ESTADO.md).
 
-El contrato de bytes está en [`protocol/SPEC.md`](protocol/SPEC.md). El procedimiento de campo está en [`results/PLAN_DE_PRUEBAS.md`](results/PLAN_DE_PRUEBAS.md).
+## Integrar la fichada productiva
+
+La variante **Asistencia · Pruebas** usa la API del ambiente de pruebas. El [contrato de fichadas](protocol/CONTRATO_FICHADAS.md) describe el intercambio con la API. Configurá el origen HTTPS con el valor de la guía del responsable de backend. Usá el origen sin el sufijo `/v1`.
+
+1. En la tablet Android, instalá la variante de integración. Elegí **Kiosco** al abrirla. Ingresá el identificador del kiosco, el identificador de la clave, la ventana inicial y el secreto hexadecimal de la entrega privada. Guardá la clave y tocá **Iniciar kiosco**. Cuando el reloj esté sincronizado y la baliza esté activa, aparece el QR.
+2. En el teléfono Android, instalá el mismo APK y elegí **Agente**. En iOS, abrí la variante de integración. Ingresá el legajo y su código. Después del alta, tocá **Entrada** o **Salida** y apuntá al QR del kiosco. Si probás ambos movimientos con el mismo agente, esperá a que cambie la ventana del QR.
+3. Si la app muestra **Pendiente de sincronización**, recuperá la conexión y volvé a la pantalla de fichada. Si el alta queda sin confirmar, pedile al responsable que revise el intento con el legajo y la hora. Si confirma que podés volver a enrolar el teléfono, tocá **Preparar reintento**. Si la sesión requiere recuperación, pedile al responsable que revise la instalación. Conservá los datos de la app si hay fichadas pendientes.
+
+Para rotar la clave del kiosco, detené la emisión y tocá **Cargar otra clave**. Ingresá la próxima clave antes del cambio de ventana. La app elige la clave según la ventana de cada huella. Tras iniciar, el kiosco comprueba la hora cada minuto. La última muestra válida sirve durante cinco minutos.
+
+El laboratorio abre en **Marcar**. Para ver el perfil de demostración de Juan Perez, tocá **Perfil** en la barra inferior. En la esquina superior de **Marcar**, los íconos redondos abren **Kiosco** y **Laboratorio** en Android y **Laboratorio** en iOS. En **Asistencia · Pruebas**, abrí **Perfil** después del alta para consultar los datos de tu cuenta cuando la API municipal publique las rutas. [Contrato del perfil](protocol/CONTRATO_PERFIL.md)
+
+Los bytes del laboratorio están en [`protocol/SPEC.md`](protocol/SPEC.md). El procedimiento de campo está en [`results/PLAN_DE_PRUEBAS.md`](results/PLAN_DE_PRUEBAS.md).
+
+## Apariencia y accesibilidad
+
+La app usa el tema oscuro institucional. El inicio del agente muestra una bienvenida, las acciones de entrada y salida y la tarjeta **Marcaciones recientes**. La tarjeta muestra la hora local de captura y el estado de cada marcación de los últimos siete días. Si un registro anterior carece de una hora de captura recuperable, la app lo conserva fuera de la tarjeta.
+
+Las transiciones respetan la preferencia de reducción de movimiento del sistema. El kiosco actualiza el QR sin transición. El arranque nativo muestra un fondo oscuro. La pantalla de carga de la app muestra el isologotipo centrado con su proporción original.
+
+El escáner abre a pantalla completa. Durante la lectura, el marco naranja pulsa. Si el sistema pide reducir el movimiento, el marco se mantiene fijo. Cuando la app lee el par QR y Bluetooth, el marco pasa a verde. Si vence el plazo o un error interrumpe la lectura, pasa a rojo. El estado que devuelve la API se muestra en el inicio.
 
 ## Alcance del laboratorio
 
@@ -24,11 +44,11 @@ AGENTS.md    Instrucciones para quien modifica este repositorio
 android/     Kotlin. :core sin Android, :app con emisor, receptor y pantalla
 ios/         Swift y SwiftUI. Solo receptor. Proyecto Xcode y paquete xtool
 protocol/    Especificación y vectores compartidos
-results/     Informe, estado del proyecto, plan de pruebas y plantillas
+results/     Informe de radio, conclusiones, estado, plan de pruebas y plantillas
 assets/      Especificación del sistema y sesiones exportadas de la demo
 ```
 
-Identificador de aplicación, en las dos plataformas: `dev.municipal.blelab`. Versión `0.1.0`.
+El laboratorio usa el identificador `dev.municipal.blelab`. La integración usa `dev.municipal.blelab.pruebas`. Ambas variantes usan la versión `0.1.0`.
 
 `results/exports/` no se versiona. Las sesiones de esta demo están en `assets/` y en `assets/analizados/`.
 
@@ -58,10 +78,27 @@ Hace falta Android Studio reciente, el SDK 36 y un JDK 17 o 21. En esta máquina
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 Set-Location android
-.\gradlew.bat :core:test :app:assembleDebug
+.\gradlew.bat :core:test :app:assembleLaboratorioDebug
 ```
 
-El APK de depuración queda en `android/app/build/outputs/apk/debug/`. `android/local.properties` apunta al SDK local y no se versiona. Instalar con Android Studio o `adb install -r` ese APK. Hace falta un equipo con radio BLE. `minSdk 24` no implica que el chip pueda anunciar: la pantalla muestra las capacidades y deshabilita lo que el sistema niega.
+Para compilar la variante de integración, usá el origen de la guía en `$origen` y ejecutá el siguiente comando.
+
+```powershell
+.\gradlew.bat :core:test :app:testIntegracionDebugUnitTest :app:assembleIntegracionDebug "-PorigenAsistenciaPruebas=$origen"
+```
+
+Los APK quedan en `android/app/build/outputs/apk/laboratorio/debug/` y `android/app/build/outputs/apk/integracion/debug/`. Instalá el APK con Android Studio o `adb install -r`. Para la prueba de fichada, usá equipos con radio BLE y una tablet que pueda anunciar datos de servicio.
+
+Si el emulador Android está iniciado y el Bluetooth está encendido, ejecutá la prueba del inicio y del escáner con ADB. Desde `android/`, usá el JDK 21 para compilar la app y la prueba.
+
+```powershell
+.\gradlew.bat :app:assembleLaboratorioDebug :app:assembleLaboratorioDebugAndroidTest
+adb install -r app/build/outputs/apk/laboratorio/debug/app-laboratorio-debug.apk
+adb install -r app/build/outputs/apk/androidTest/laboratorio/debug/app-laboratorio-debug-androidTest.apk
+adb shell am instrument -w -r dev.municipal.blelab.test/dev.municipal.blelab.VerificacionMarcaciones
+```
+
+Para la variante de integración, usá `IntegracionDebug` en las tareas, `integracion` en las rutas de los APK y `dev.municipal.blelab.pruebas.test` como paquete de la prueba. La prueba usa registros locales de prueba y un par QR y BLE controlado. También comprueba el vencimiento con la cámara del emulador abierta.
 
 ## Compilar iOS
 
@@ -75,7 +112,14 @@ xcodebuild test -project ios/MunicipalBleLab.xcodeproj -scheme MunicipalBleLab -
 
 En esta PC no hay Mac. La instalación en el iPhone 11 se hizo con el paquete SwiftPM (`ios/Package.swift`, `ios/xtool.yml`) y [xtool](https://github.com/xtool-org/xtool) 1.23.0 dentro de Ubuntu 24.04 en WSL2, con el SDK extraído de Xcode 27.1. La firma usó una clave de API de App Store Connect. El `.ipa` se instaló por USB. El bundle que queda en el teléfono lleva un prefijo que xtool agrega al identificador original. El nombre visible es BLE Lab.
 
-Ese scheme de Xcode no se corrió en un Mac durante esta entrega. Los tests XCTest tampoco.
+Para compilar la variante de integración con xtool, ejecutá estos comandos desde `ios/` en WSL. Usá el origen de la guía en `$origen`.
+
+```bash
+ASISTENCIA_PRUEBAS_LOGICA=1 swift test --manifest-cache none --scratch-path .build/pruebas-integracion
+python3 compilar_pruebas.py "$origen" ../artefactos/asistencia-integracion-ios.ipa
+```
+
+Si el equipo de firma está configurado para ese identificador, agregá `--firmar` al segundo comando para instalar el IPA. En Xcode, pasá `ASISTENCIA_ORIGEN_PRUEBAS` y configurá `PRODUCT_BUNDLE_IDENTIFIER=dev.municipal.blelab.pruebas` en la compilación de pruebas.
 
 ## Permisos
 
@@ -171,9 +215,9 @@ La visita de referencia, con el kiosco ya anunciando, es de unos 15 segundos en 
 
 La radio BLE ya está elegida. La simulación QR + BLE está en la app y no llama a la red. La codificación está en [`protocol/SPEC.md`](protocol/SPEC.md), sección C. El detalle operativo está en [`results/ESTADO.md`](results/ESTADO.md).
 
-En Android, el protocolo Kiosco muestra el QR y anuncia el BLE propio con Reiniciar. En el receptor de Android y de iOS, Fichar abre la cámara y el BLE a la vez. Si el mock del teléfono acepta el par, la pantalla dice `Ingreso correcto`. El registro se exporta como hasta ahora.
+En Android, el protocolo Kiosco muestra el QR y anuncia el BLE propio con Reiniciar. La pantalla dedica el espacio principal al QR y mantiene visibles el estado de la baliza, la cuenta regresiva y el botón del kiosco.
 
-Falta la pasada en el Pad Pro, el Note 14 y el iPhone 11, con los relojes a menos de unos 15 segundos.
+En el receptor de Android y de iOS, Marcar abre la cámara y el BLE a la vez. El panel muestra **Marcación de prueba correcta** si el teléfono acepta el par. Si falta un par válido o un permiso, muestra **No se pudo marcar** y el motivo. Los datos del ensayo se pueden exportar desde Laboratorio.
 
 ## Fuera de alcance de este repositorio
 

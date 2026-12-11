@@ -18,6 +18,7 @@ import java.util.UUID
 class LabScanner(
     private val context: Context,
     private val handler: Handler,
+    private val serviceUuid: String = LabConstants.SERVICE_UUID,
 ) {
     private var callback: ScanCallback? = null
 
@@ -96,7 +97,7 @@ class LabScanner(
                 .build()
         }
         return ScanFilter.Builder()
-            .setServiceData(ParcelUuid(UUID.fromString(LabConstants.SERVICE_UUID)), null)
+            .setServiceData(ParcelUuid(UUID.fromString(serviceUuid)), null)
             .build()
     }
 }

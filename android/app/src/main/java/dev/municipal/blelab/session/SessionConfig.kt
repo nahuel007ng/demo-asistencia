@@ -16,6 +16,7 @@ data class CheckInUi(
     val failures: Int = 0,
     val startedElapsed: Long = 0,
     val ownsScan: Boolean = false,
+    val requiereAjustes: Boolean = false,
 )
 
 data class EmitterConfig(

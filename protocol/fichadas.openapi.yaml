@@ -1,0 +1,151 @@
+openapi: 3.1.0
+info:
+  title: Fichadas municipales
+  version: 1.0.0
+security:
+  - municipalSession: []
+paths:
+  /v1/fichadas:
+    post:
+      operationId: registrarFichada
+      summary: Validar y registrar una captura firmada
+      description: Un reenvío idéntico devuelve la decisión persistida. El ID y el contenido firmado se conservan al reintentar.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [jws]
+              properties:
+                jws:
+                  type: string
+                  description: JWS compacto ES256. El encabezado protegido tiene alg, typ y kid. El formato decodificado está en SignedEvent.
+                  pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$'
+      responses:
+        '201':
+          $ref: '#/components/responses/Receipt'
+        '202':
+          $ref: '#/components/responses/Receipt'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Receipt'
+        '429':
+          description: Límite de intentos inválidos. Conservar el JWS y esperar antes de reintentar.
+          headers:
+            Retry-After:
+              required: true
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/fichadas/{event_id}:
+    get:
+      operationId: consultarFichada
+      summary: Consultar el resultado de un evento propio
+      parameters:
+        - name: event_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/EventID' }
+      responses:
+        '200':
+          $ref: '#/components/responses/Receipt'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    municipalSession:
+      type: http
+      scheme: bearer
+  responses:
+    Receipt:
+      description: Decisión guardada por la API.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Receipt' }
+    Error:
+      description: Error de solicitud, identidad, conflicto o disponibilidad.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    EventID:
+      type: string
+      format: uuid
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    SignedEvent:
+      type: object
+      additionalProperties: false
+      required: [aud, event_id, action, captured_at, evidence]
+      properties:
+        aud:
+          type: string
+          description: Audiencia configurada para este ambiente.
+        event_id:
+          $ref: '#/components/schemas/EventID'
+        action:
+          enum: [entrada, salida]
+        captured_at:
+          type: string
+          format: date-time
+          pattern: 'Z$'
+        evidence:
+          type: object
+          additionalProperties: false
+          required: [qr, ble_code, qr_elapsed_ms, ble_elapsed_ms]
+          properties:
+            qr: { type: string, minLength: 100, maxLength: 172, pattern: '^v3\|' }
+            ble_code: { type: string, pattern: '^[A-Za-z0-9_-]{14}$' }
+            qr_elapsed_ms: { type: integer, minimum: 0, maximum: 15000 }
+            ble_elapsed_ms: { type: integer, minimum: 0, maximum: 15000 }
+    Receipt:
+      type: object
+      required: [event_id, decision, received_at]
+      properties:
+        event_id: { $ref: '#/components/schemas/EventID' }
+        decision:
+          enum: [aceptada, aceptada_con_observacion, en_revision, rechazada]
+        received_at: { type: string, format: date-time }
+        modo_validacion:
+          enum: [online, diferida]
+        kiosk_window_utc:
+          type: object
+          required: [start, end]
+          properties:
+            start: { type: string, format: date-time }
+            end: { type: string, format: date-time }
+        checkin_id: { type: string, format: uuid }
+        reason:
+          enum: [evidencia_invalida, evidencia_futura, evidencia_vencida, desfase_horario, desfase_requiere_revision]
+      allOf:
+        - if:
+            properties:
+              decision: { enum: [aceptada, aceptada_con_observacion] }
+          then:
+            required: [checkin_id, kiosk_window_utc, modo_validacion]
+          else:
+            not: { required: [checkin_id] }
+    Error:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }

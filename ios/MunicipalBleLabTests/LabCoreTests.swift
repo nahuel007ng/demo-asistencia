@@ -1,7 +1,70 @@
 import XCTest
+import CryptoKit
 @testable import MunicipalBleLab
 
 final class LabCoreTests: XCTestCase {
+    func testResultadoDeLaFichadaDePrueba() {
+        XCTAssertEqual(ResultadoFichada.laboratorio(fase: "accepted", motivo: "")?.titulo, "Marcación de prueba correcta")
+        XCTAssertEqual(ResultadoFichada.laboratorio(fase: "retry", motivo: "")?.titulo, "No se pudo marcar")
+        XCTAssertTrue(ResultadoFichada.laboratorio(fase: "assisted", motivo: "")?.detalle?.contains("marcación asistida") == true)
+        XCTAssertEqual(ResultadoFichada.laboratorio(fase: "bloqueada", motivo: "Habilitá la cámara.")?.detalle, "Habilitá la cámara.")
+        XCTAssertNil(ResultadoFichada.laboratorio(fase: "listening", motivo: ""))
+    }
+
+    func testResultadoProductivoCorrespondeAlIntentoActual() {
+        let anterior = PendingCheckIn(id: "anterior", action: "entrada", jws: nil, state: .accepted, serverID: "marcacion")
+        var actual = PendingCheckIn(id: "actual", action: "salida", jws: nil)
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "entrada", identificador: "anterior", registros: [anterior])?.titulo, "Entrada registrada")
+        XCTAssertNil(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [anterior]))
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [anterior, actual])?.titulo, "Pendiente de sincronización")
+        actual.state = .accepted
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "Pendiente de sincronización")
+        actual.serverID = "marcacion"
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "Salida registrada")
+        actual.state = .observed
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "Salida registrada con observación")
+        actual.state = .review
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "Marcación en revisión")
+        actual.state = .rejected
+        XCTAssertEqual(ResultadoFichada.productivo(accion: "salida", identificador: "actual", registros: [actual])?.titulo, "No se pudo registrar la salida")
+    }
+
+    func testProductionJournalCanReopenTheExactSignedEvent() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let key = SymmetricKey(size: .bits256)
+        let event = PendingCheckIn(id: UUID().uuidString.lowercased(), action: "entrada", jws: "exact.jws.bytes")
+        try ProductionJournal(root: root, key: key).save(event)
+        let reopened = ProductionJournal(root: root, key: key)
+        let read = try XCTUnwrap(reopened.records().first)
+        XCTAssertEqual(read.jws, event.jws)
+        XCTAssertEqual(read.state, .pending)
+        let raw = try Data(contentsOf: root.appendingPathComponent(event.id + ".evt"))
+        XCTAssertNil(raw.range(of: Data("exact.jws.bytes".utf8)))
+    }
+
+    func testProductionEvidenceMatchesTheSharedVector() throws {
+        let row = try fixture("production-v3.json")
+        let qr = try XCTUnwrap(ProductionEvidence.parse(string(row, "qr")))
+        let codes = try XCTUnwrap(row["ble"] as? [String])
+        let previous = try XCTUnwrap(ProductionEvidence.decode(codes[0], count: 10))
+        let current = try XCTUnwrap(ProductionEvidence.decode(codes[1], count: 10))
+        let other = try XCTUnwrap(ProductionEvidence.decode(string(row, "otherKioskBle"), count: 10))
+        XCTAssertEqual(qr.match(current, qrMillis: 1, bleMillis: 2), int64(row, "window"))
+        XCTAssertEqual(qr.match(previous, qrMillis: 3, bleMillis: 1), qr.step - 1)
+        XCTAssertNil(qr.match(previous, qrMillis: 1, bleMillis: 3))
+        XCTAssertNil(qr.match(current, qrMillis: 1, bleMillis: 15_001))
+        XCTAssertNil(qr.match(other, qrMillis: 1, bleMillis: 2))
+        XCTAssertNil(ProductionEvidence.parse(string(try fixture("simulation.json"), "qr")))
+        var attempt = ProductionCapture()
+        XCTAssertNil(attempt.observeBLE(other, millis: 100))
+        XCTAssertNil(attempt.observeBLE(current, millis: 112))
+        let pair = try XCTUnwrap(attempt.observeQR(string(row, "qr"), millis: 200))
+        XCTAssertEqual(pair.bleMillis, 112)
+        XCTAssertEqual(pair.qrMillis, 200)
+        XCTAssertNil(attempt.observeBLE(current, millis: 250))
+    }
+
     func testWindowsMatchTheSharedVectors() throws {
         let file = try fixture("windows.json")
         let cases = file["cases"] as? [[String: Any]] ?? []

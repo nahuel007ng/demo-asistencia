@@ -61,6 +61,7 @@ class LabViewModel : ViewModel() {
 
     fun startCheckIn(ask: (List<String>) -> Unit) {
         val current = controller ?: return
+        current.prepararFichada()
         val missing = current.missingCheckInPermissions()
         if (missing.isNotEmpty()) {
             pending = "checkin"
@@ -72,6 +73,15 @@ class LabViewModel : ViewModel() {
 
     fun onQrText(text: String) {
         controller?.onQrText(text)
+    }
+
+    fun cancelarMarcacion() {
+        if (pending == "checkin") pending = null
+        controller?.cancelarMarcacion()
+    }
+
+    fun informarFalloDeCamara() {
+        controller?.interrumpirEscaneoDeMarcacion("No se pudo abrir la cámara. Intentá de nuevo.")
     }
 
     fun startCapture(ask: (List<String>) -> Unit) {
@@ -86,11 +96,15 @@ class LabViewModel : ViewModel() {
     }
 
     fun onPermissionResult(result: Map<String, Boolean>) {
+        if (pending == null) return
         val denied = result.filterValues { granted -> !granted }.keys.toList()
         val current = controller
         if (denied.isNotEmpty()) {
             val role = if (pending == "emitter") "emitter" else "receiver"
             current?.logPermissionMissing(role, denied)
+            if (pending == "checkin") {
+                current?.indicarFalloDeFichada("Habilitá los permisos de la app desde los ajustes.", requiereAjustes = true)
+            }
             pending = null
             return
         }

@@ -39,7 +39,7 @@ publicación o despliegue al fusionar.
 Desde `android/`, con el JDK indicado en el [README](README.md):
 
 ```powershell
-.\gradlew.bat :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --console=plain
+.\gradlew.bat :core:test :app:testLaboratorioDebugUnitTest :app:testIntegracionDebugUnitTest :app:lintLaboratorioDebug :app:lintIntegracionDebug :app:assembleDebug --no-daemon --console=plain
 ```
 
 `Android` en Actions ejecuta lo mismo con JDK 21, SDK 36 y Build Tools 35.0.0.
