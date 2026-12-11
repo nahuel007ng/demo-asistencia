@@ -315,23 +315,28 @@ struct EstiloBotonCristal: ButtonStyle {
         let presionado = habilitado && configuration.isPressed
         let presion = presionado ? 1.0 : 0.0
         let relieve = relieveBoton(presion, reducirMovimiento: reducirMovimiento)
+        let fondoAlternativo = configuration.label
+            .background {
+                if reducirTransparencia {
+                    Capsule().fill(MunicipalColors.surface)
+                } else {
+                    Capsule().fill(secundario ? .ultraThinMaterial : .thinMaterial)
+                }
+            }
+            .overlay { Capsule().strokeBorder(MunicipalColors.ink.opacity(presionado ? 0.18 : 0.30)) }
+            .shadow(color: .black.opacity(habilitado ? 0.24 : 0), radius: relieve.sombra / 2,
+                    x: 0, y: relieve.sombra / 3)
         return Group {
+            #if compiler(>=6.2)
             if #available(iOS 26.0, *), !reducirTransparencia {
                 configuration.label
                     .glassEffect(.regular.interactive(habilitado), in: Capsule())
             } else {
-                configuration.label
-                    .background {
-                        if reducirTransparencia {
-                            Capsule().fill(MunicipalColors.surface)
-                        } else {
-                            Capsule().fill(secundario ? .ultraThinMaterial : .thinMaterial)
-                        }
-                    }
-                    .overlay { Capsule().strokeBorder(MunicipalColors.ink.opacity(presionado ? 0.18 : 0.30)) }
-                    .shadow(color: .black.opacity(habilitado ? 0.24 : 0), radius: relieve.sombra / 2,
-                            x: 0, y: relieve.sombra / 3)
+                fondoAlternativo
             }
+            #else
+            fondoAlternativo
+            #endif
         }
         .foregroundStyle(habilitado ? MunicipalColors.ink : MunicipalColors.muted)
         .scaleEffect(relieve.escala)
