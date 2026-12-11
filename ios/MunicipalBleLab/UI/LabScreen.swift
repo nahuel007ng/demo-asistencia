@@ -5,25 +5,37 @@ struct LabScreen: View {
     @ObservedObject var lab: LabController
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab = 0
+    @State private var labTab = 0
     @State private var shareURLs: [URL] = []
     @State private var showShare = false
+    @State private var mostrarLaboratorio = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("Sección", selection: $tab) {
-                Text("Receptor").tag(0)
-                Text("Registro").tag(1)
-            }
-            .pickerStyle(.segmented)
-            .padding()
-            ScrollView {
-                if tab == 0 {
-                    receiver
-                } else {
-                    log
+        TabView(selection: $tab) {
+            VStack(spacing: 0) {
+                HStack {
+                    Spacer()
+                    botonHerramienta("Laboratorio", icono: "testtube.2") {
+                        lab.cancelarMarcacion()
+                        mostrarLaboratorio = true
+                    }
                 }
+                .padding(.horizontal, 8)
+                CheckInScreen(lab: lab)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .tabItem { Label("Marcar", systemImage: "qrcode.viewfinder") }
+            .tag(0)
+            PantallaPerfil(nombre: "Juan Perez", legajo: nil, demostracion: true,
+                           cargarMes: { asistenciaDeDemostracion($0) },
+                           cargarLicencias: { licenciasDeDemostracion($0) })
+                .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
+                .tag(1)
         }
+        .onChange(of: tab) { if $0 != 0 { lab.cancelarMarcacion() } }
+        .background { MunicipalBackdrop().ignoresSafeArea() }
+        .foregroundStyle(MunicipalColors.ink)
+        .tint(MunicipalColors.sky)
         .onChange(of: scenePhase, perform: { phase in
             lab.sceneIsActive(phase == .active)
         })
@@ -33,20 +45,59 @@ struct LabScreen: View {
         .onChange(of: lab.state.receiverDesired, perform: { desired in
             UIApplication.shared.isIdleTimerDisabled = desired
         })
-        .sheet(isPresented: $showShare) {
-            ShareSheet(urls: shareURLs)
+        .fullScreenCover(isPresented: $mostrarLaboratorio) {
+            VStack(spacing: 0) {
+                HStack {
+                    botonHerramienta("Volver a Marcar", icono: "arrow.left") { mostrarLaboratorio = false }
+                    Spacer()
+                }
+                .padding(.horizontal, 8)
+                labBody.frame(maxWidth: 760)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { MunicipalBackdrop().ignoresSafeArea() }
+            .foregroundStyle(MunicipalColors.ink)
+            .tint(MunicipalColors.sky)
+            .sheet(isPresented: $showShare) { ShareSheet(urls: shareURLs) }
+        }
+    }
+
+    private func botonHerramienta(_ nombre: String, icono: String, accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Image(systemName: icono).font(.system(size: 17, weight: .medium))
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(EstiloBotonCristal(secundario: true))
+        .accessibilityLabel(nombre)
+    }
+
+    private var labBody: some View {
+        VStack(spacing: 0) {
+            Picker("Laboratorio", selection: $labTab) {
+                Text("Medición").tag(0)
+                Text("Registro").tag(1)
+            }
+            .pickerStyle(.segmented)
+            .padding()
+            ScrollView {
+                if labTab == 0 {
+                    receiver
+                } else {
+                    log
+                }
+            }
         }
     }
 
     private var receiver: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Receptor").font(.title2)
+            Text("Receptor").font(MunicipalType.bold(22))
             Text(lab.state.status)
-            checkIn
             Text("Bluetooth: \(lab.state.bluetoothState) · ubicación: \(lab.state.locationState)")
                 .font(.subheadline)
             if lab.state.locationState == "denegada" || lab.state.bluetoothState == "sin permiso" {
-                Button("Abrir ajustes") { openSettings() }
+                Button("Abrir ajustes") { openAppSettings() }
             }
             Text("Protocolo")
             choice(options: [("ibeacon", "iBeacon"), ("custom", "BLE propio")], selected: lab.state.receiver.protocolName) { value in
@@ -84,14 +135,14 @@ struct LabScreen: View {
             reading
             if lab.state.capturePhase == "running" || lab.state.capturePhase == "gap" {
                 Text("Captura \(lab.state.captureAttempt)/\(lab.state.captureRepeats) · \(lab.state.capturePhase)")
-                Button("Detener captura") { lab.stopCapture() }
+                MunicipalAction(title: "Detener captura") { lab.stopCapture() }
             } else if lab.state.receiverDesired {
-                Button("Captura de 5 segundos") { lab.startCapture() }
+                MunicipalAction(title: "Captura de 5 segundos", borde: true) { lab.startCapture() }
             }
             if lab.state.receiverDesired {
-                Button("Detener recepción") { lab.stopReceiver() }
+                MunicipalAction(title: "Detener recepción") { lab.stopReceiver() }
             } else {
-                Button("Iniciar recepción") { lab.startReceiver() }
+                MunicipalAction(title: "Iniciar recepción") { lab.startReceiver() }
             }
             summary
         }
@@ -109,7 +160,7 @@ struct LabScreen: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(white: 0.15))
+        .background(MunicipalColors.surface)
         .cornerRadius(8)
     }
 
@@ -145,7 +196,7 @@ struct LabScreen: View {
         .font(.subheadline)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(white: 0.15))
+        .background(MunicipalColors.surface)
         .cornerRadius(8)
     }
 
@@ -157,11 +208,10 @@ struct LabScreen: View {
             if let directory = lab.state.sessionDirectory {
                 Text("Carpeta: \(directory)").font(.footnote)
             }
-            Button("Exportar CSV y JSON") {
+            MunicipalAction(title: "Exportar CSV y JSON", enabled: lab.state.sessionDirectory != nil) {
                 shareURLs = lab.exportFiles()
                 showShare = !shareURLs.isEmpty
             }
-            .disabled(lab.state.sessionDirectory == nil)
             field("Agrupar vista (ms). 0 muestra todo", text: lab.state.receiver.groupWindowText) { text in
                 lab.updateReceiver { $0.groupWindowText = text }
             }
@@ -179,31 +229,6 @@ struct LabScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var checkIn: some View {
-        let item = lab.state.checkIn
-        let again = item.phase == "retry" || item.phase == "assisted"
-        return VStack(alignment: .leading, spacing: 8) {
-            Text("Fichada").font(.title3)
-            if !item.message.isEmpty {
-                Text(item.message).font(.title2)
-            }
-            if item.phase == "accepted" {
-                if let qr = item.qrText {
-                    Text(qr).font(.system(.footnote, design: .monospaced))
-                }
-                Text("BLE \(formatCode(item.bleIdentifier)) · ventana \(item.step.map(String.init) ?? "—")")
-            }
-            if item.listening {
-                QrScanner { text in lab.onQrText(text) }
-                    .frame(height: 240)
-                Text(CheckInCopy.listening).font(.footnote)
-            } else {
-                Button(again ? "Intentar de nuevo" : "Fichar") { lab.startCheckIn() }
-                    .disabled(lab.state.capturePhase == "running" || lab.state.capturePhase == "gap")
-            }
-        }
-    }
-
     private func choice(options: [(String, String)], selected: String, onSelect: @escaping (String) -> Void) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack {
@@ -211,8 +236,8 @@ struct LabScreen: View {
                     Button(label) { onSelect(value) }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(value == selected ? Color.accentColor : Color(white: 0.2))
-                        .foregroundColor(.white)
+                        .background(value == selected ? MunicipalColors.sky : MunicipalColors.surface)
+                        .foregroundColor(value == selected ? MunicipalColors.surface : MunicipalColors.ink)
                         .cornerRadius(8)
                         .disabled(lab.state.receiverDesired)
                 }
@@ -283,9 +308,4 @@ private func formatCode(_ code: Int64?) -> String {
 private func num(_ value: Double?) -> String {
     guard let value else { return "—" }
     return String(format: "%.0f", value)
-}
-
-private func openSettings() {
-    guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-    UIApplication.shared.open(url)
 }

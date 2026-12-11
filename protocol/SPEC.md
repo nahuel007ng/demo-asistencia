@@ -196,3 +196,7 @@ Una versión de paquete distinta de 1 produce `unsupported_version` y no una obs
 El objeto `summary` del JSON repite el cálculo en memoria. `missedWindows` es null cuando el rango supera 20 000 ventanas; en ese caso `missedWindowsEstimated` es false. Los percentiles de captura salen solo de los intentos exitosos. Los campos son `captureAttempts`, `captureSuccesses`, `captureFailures`, `successPercent`, `captureMeanMs`, `captureP50Ms`, `captureP95Ms`, `captureP99Ms`, `transitionCount`, `transitionMeanMs`, `transitionP50Ms`, `transitionP95Ms`, `missedWindows`, `missedWindowsEstimated`, `currentObservations`, `previousObservations`, `nextObservations`, `otherObservations`, `boundaryGraceObservations`, `emitterErrors`, `receiverErrors` y `recoveries`.
 
 `emitterErrors` y `receiverErrors` cuentan fallos de anuncio, fallos de escaneo, permisos ausentes o revocados, `bluetooth_off` y `error`. `recovery` no es un error. Un arranque rechazado abre su propia sesión corta para que el fallo quede en disco y no se sume al resumen de una sesión ya cerrada.
+
+## Perfil productivo v3
+
+El [contrato de fichadas](CONTRATO_FICHADAS.md#evidencia-del-kiosco) define los bytes, la derivación y la validación del perfil v3. El vector ejecutable está en [production-v3.json](fixtures/production-v3.json).

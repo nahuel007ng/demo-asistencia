@@ -7,7 +7,7 @@
 
 La compatibilidad de la rotación de 15 s tiene resultados de hardware del 25 de octubre de 2026 en [`results/INFORME.md`](../results/INFORME.md). Qué cierra esa demo, qué deja abierto y cuáles son los pasos siguientes están en [`results/ESTADO.md`](../results/ESTADO.md). Este documento sigue siendo el diseño del sistema.
 
-El trabajo en curso de la app es solo móvil. Las decisiones y las pruebas de API quedan fuera de su criterio. La simulación del §11.9 ya está en la app. Las conclusiones de la demo, incluida la lectura preliminar del QR, están en [`results/INFORME_FINAL.md`](../results/INFORME_FINAL.md). Este archivo sigue siendo el diseño.
+El §11.9 describe el corte histórico de simulación. Las conclusiones de ese corte están en el [informe de la demo](../results/INFORME_FINAL.md). El [contrato de fichadas](../protocol/CONTRATO_FICHADAS.md) define la integración entre la app y la API para el perfil productivo.
 
 > **Criterio rector:** construir un registro de asistencia **viable, simple, robusto y escalable**, que mejore sustancialmente la operatoria existente. No se pretende una solución infalible ni introducir controles que generen más incidencias que beneficios.
 >
@@ -169,7 +169,7 @@ T = floor(unix_s / 15)
 
 El kiosco y la API, con un secreto compartido y relojes correctamente sincronizados, pueden calcular el mismo valor para una ventana, sin conexión entre ellos en cada generación.
 
-**Aclaración de protocolo:** la conversación estableció separación criptográfica QR/BLE. El documento actual del backend **propone una concreción** que aún debe homologarse con la app:
+**Antecedente del laboratorio:** la propuesta de API de octubre de 2026 describía esta concreción, luego usada para la simulación:
 
 ```text
 Secreto raíz: S_kiosco     # individual por kiosco
@@ -183,9 +183,7 @@ BLE: K_ble = HMAC-SHA256(S_kiosco, "asis-ble-v1")
      iBeacon: UUID de entorno estable, major=16 bits, minor=16 bits
 ```
 
-Este esquema respeta la idea de **separar las evidencias**. No obstante, **[PENDIENTE]** aprobar como contrato definitivo la versión, formato exacto, codificación de `T`, funciones hash, longitud de los códigos, representación binaria, algoritmo de comparación y vectores de prueba entre Android, iOS, kiosco y backend. En conversaciones previas también se sugirió HMAC-SHA-256 para la familia de cálculos; no debe asumirse que eso ya sustituyó al TOTP SHA-1 descrito por el backend.
-
-Esa homologación es una decisión de API y queda fuera del criterio de la app. Para probar en dispositivos, la simulación del §11.9 usa este mismo esquema, con el valor BLE en el anuncio propio y un secreto mock. La codificación de `T`, las constantes de laboratorio y el criterio de par válido del ensayo están fijados en [`protocol/SPEC.md`](../protocol/SPEC.md), sección C. Usarlos aquí no los convierte en contrato del servidor.
+La sección C del [protocolo](../protocol/SPEC.md) fija los bytes del ensayo. El apartado de [evidencia del kiosco](../protocol/CONTRATO_FICHADAS.md#evidencia-del-kiosco) fija el perfil productivo.
 
 ### 4.3 Por qué mantener BLE rotativo
 
@@ -197,16 +195,7 @@ Esa homologación es una decisión de API y queda fuera del criterio de la app. 
 
 ### 4.4 Validación en API
 
-1. Identificar `kiosco_id` a partir del QR y verificar que esté habilitado.
-2. Localizar su secreto y el protocolo/versionado acordado.
-3. Validar el código QR frente a la ventana temporal pertinente.
-4. Calcular los identificadores BLE esperados para la ventana compatible con las observaciones.
-5. Verificar firma del dispositivo del agente, identidad, formato, duplicados y las reglas online/offline.
-6. Registrar evidencia, decisión y auditoría.
-
-**[DIFERENCIA BACKEND]** El documento de API actual utiliza `T actual` y `T anterior` para la validación online. Es una tolerancia operativa de corta duración; **no** resuelve por sí sola el escenario de sincronización offline de hasta 72 h (véase §8).
-
-**[PENDIENTE]** Revisar si un QR con TOTP de solo seis dígitos es suficiente para el nivel de resistencia a intentos automatizados deseado. Se puede mantener el código legible de seis dígitos para contingencias y transmitir en el QR una prueba más larga, pero **no se considera un cambio aprobado**. Como mínimo, aplicar controles de tasa de intentos y auditoría.
+El [contrato de fichadas](../protocol/CONTRATO_FICHADAS.md) define qué recibe la API, cómo verifica identidad y evidencia, y qué devuelve a la app.
 
 ## 5. Hardware requerido
 
@@ -289,68 +278,25 @@ Las comparaciones deben hacerse en **Unix/UTC**, no en representaciones locales 
 
 ### 7.3 Desfase entre QR y BLE en cambio de ventana
 
-Si el QR se escanea al final del período `T` y el receptor informa BLE de `T+1`, no se debería descartar sin análisis. Debe fijarse una **política explícita** basada en instantes de lectura, ventanas contiguas y límites máximos, especialmente para evitar que la tolerancia acepte evidencia histórica arbitraria.
+El [contrato de fichadas](../protocol/CONTRATO_FICHADAS.md#verificar-un-par) define el orden de lectura para las ventanas contiguas.
 
-## 8. Fichadas offline: política propuesta de hasta 72 horas
+## 8. Fichadas diferidas
 
 ### 8.1 Qué significa realmente «72 horas»
 
-**[DEFINIDO]** Se acepta como límite inicial que una fichada capturada sin red pueda **presentarse para validación dentro de las 72 horas posteriores al período del kiosco**.
-
-**No significa** que cualquier solicitud presentada dentro de 72 h quede automáticamente aceptada. Debe superar identidad, firma, QR, BLE, coherencia temporal, duplicados y reglas del evento. Fuera del límite, el registro **no se acepta automáticamente**; la política final debe decidir rechazo y eventual vía administrativa de regularización.
+El plazo permite presentar una fichada capturada sin red. La confirmación depende de las verificaciones del [contrato](../protocol/CONTRATO_FICHADAS.md#vigencia-y-decisión). El sistema municipal puede tratar los casos fuera del plazo por la vía administrativa.
 
 ### 8.2 Qué captura y conserva el celular
 
-Propuesta mínima de información para un evento firmado:
-
-```text
-id_evento_unico
-empleado / instalación enrolada
-kiosco_id
-accion = entrada | salida
-qr_version + qr_token + qr_step
-ble_protocolo + ble_codigo_recibido
-capturado_en_celular_utc
-referencias locales de instantes de lectura (para ordenar QR y BLE)
-metadatos mínimos de diagnóstico (opcional RSSI)
-firma_del_evento
-estado_local = pendiente | sincronizando | confirmado | observado | rechazado
-```
-
-**No hace falta introducir una hora adicional en el QR:** el `step` determina el intervalo Unix de 15 segundos cuando el kiosco generó el código; la API comprueba su autenticidad recalculándolo.
-
-El evento se firma y almacena **sin reconstruirlo** al recuperar conexión. Reintentos de envío deben conservar el mismo `id_evento_unico`, de modo que sean idempotentes.
+La app conserva el evento firmado que define el [contrato](../protocol/CONTRATO_FICHADAS.md#contenido-firmado). Puede capturar y guardar el evento aunque el teléfono pierda la conexión.
 
 ### 8.3 Reglas de coherencia horaria
 
-Estas reglas fueron aceptadas como **política operativa inicial** para la etapa de diseño, sujetas al piloto:
+El [contrato](../protocol/CONTRATO_FICHADAS.md#vigencia-y-decisión) fija los límites y define cómo medir el desfase. Los umbrales distinguen discrepancias que requieren revisión. La decisión sobre el desfase no determina la intención del agente.
 
-| Condición | Tratamiento inicial |
-|---|---|
-| Edad desde el período del kiosco ≤ 72 h | Elegible para validación histórica; **no** aceptación automática. |
-| Edad > 72 h | No aceptar automáticamente; rechazo o regularización excepcional **[PENDIENTE]**. |
-| Período del kiosco en el futuro | No aceptar automáticamente; considerar pequeña tolerancia técnica **[PENDIENTE]**. |
-| Diferencia `|hora_celular − período_kiosco|` ≤ 5 min | Sin observación horaria. |
-| Diferencia > 5 y ≤ 60 min | Registro con **observación de desfase**, si las demás pruebas pasan. |
-| Diferencia > 60 min | **Revisión/contingencia**, no validación automática. |
-| Firma inválida / código imposible / kiosco inexistente | Rechazo por integridad o autenticidad. |
-| Mismo evento reenviado | Respuesta idempotente, sin duplicar fichada. |
+### 8.4 Validación en línea y diferida
 
-**Puntos técnicos:**
-
-- Comparar contra el **intervalo** autenticado del kiosco (`step`), no suponer una hora exacta al segundo. Hay una incertidumbre natural de 15 s.
-- La política de **hasta 5 / hasta 60 minutos** se usa para distinguir funcionamiento normal de discrepancias a investigar, no para demostrar intención fraudulenta.
-- Los relojes del teléfono pueden alterarse. **La firma de la app no certifica la hora verdadera de captura.**
-- La validez criptográfica de un QR/valor BLE histórico no demuestra por sí sola que el empleado lo haya observado en ese instante: se acepta el riesgo residual del envío offline sin un sello de tiempo externo confiable.
-- El umbral de WhatsApp **no debe utilizarse** como fundamento: no se encontró un límite oficial verificable de desfase tolerado por esa aplicación.
-
-### 8.4 Separar validación online y offline
-
-**Online:** [PROPUESTA DEL BACKEND] tolerancia acotada de `T actual` y `T anterior` cuando la API recibe el evento casi inmediatamente.
-
-**Offline:** la API debe poder **recalcular el QR/BLE del `step` histórico declarado**, hasta 72 h, y aplicar las salvaguardas adicionales; la verificación no puede limitarse a `T actual` y `T anterior`.
-
-**[DIFERENCIA BACKEND]** El informe de API contempla tanto 72 h offline como una regla genérica `T−1..T`. Falta concretar el camino histórico de validación diferida y su modelo de amenazas.
+La API decide el modo a partir de su hora de recepción. El [contrato](../protocol/CONTRATO_FICHADAS.md#registro-y-reenvío) define el registro de una sola marcación y el tratamiento de los reenvíos.
 
 ### 8.5 Ejemplo operativo
 
@@ -421,17 +367,11 @@ El diseño original y la propuesta de API prevén:
 
 ### 10.3 Estados y tratamiento de anomalías
 
-| Estado | Interpretación |
-|---|---|
-| **Pendiente de sincronización** | Solo estado local: la API aún no resolvió la marcación. |
-| **Aceptada** | Evidencias y reglas superadas; sin observaciones relevantes. |
-| **Aceptada con observación/revisión** | Marcación registrada con excepción documentada (p. ej., desfase moderado o asistencia autorizada). |
-| **Rechazada** | No cumple una condición obligatoria de integridad/autenticidad/validez o una regla de rechazo. |
-| **Revisión/contingencia** | Resultado administrativo para casos no aptos para aceptación automática; su traducción exacta al contrato de API está **pendiente**. |
+El [contrato](../protocol/CONTRATO_FICHADAS.md#respuestas-y-consulta) define las decisiones de la API y su efecto sobre la marcación.
 
 RR. HH. **no aprueba cada fichada**. Debe disponer de registros y alertas para identificar patrones: muchas asistidas por encargado, incidentes BLE concentrados por kiosco, desfases anómalos o duplicados. No crear tickets indiscriminadamente: RR. HH. decide cuándo abrir una revisión formal.
 
-**[PENDIENTE]** Cómo representar exactamente en la API una fichada válida pero observada frente a un evento pendiente de investigación; preservar siempre el evento original y las rectificaciones por separado.
+La resolución administrativa corresponde al sistema municipal.
 
 ## 11. Plan de pruebas de viabilidad y decisiones abiertas
 
@@ -514,7 +454,7 @@ La evidencia debe quedar por combinación de **emisor / receptor / protocolo / v
 
 **Decisión con la demo del 25/10/2026.** En el Redmi Pad Pro, el Redmi Note 14 y el iPhone 11, el anuncio BLE propio con reinicio del advertising en cada ventana de 15 s sostuvo la visita corta. iBeacon no entregó observaciones en ese par Android. No hizo falta pasar el período a 30 s para esta muestra. Actualizar el payload sin reiniciar el anuncio quedó fuera: tras apagar el Bluetooth del emisor, el código viejo siguió en el aire. La lectura completa está en [`results/ESTADO.md`](../results/ESTADO.md).
 
-### 11.7 Diferencias abiertas con el documento del backend
+### 11.7 Diferencias históricas con el documento del backend
 
 | Tema | Backend documentado al 23/10/2026 | Decisión de este documento / acción |
 |---|---|---|
@@ -531,7 +471,7 @@ La evidencia debe quedar por combinación de **emisor / receptor / protocolo / v
 
 Estas decisiones siguen abiertas. Salvo el ensayo en dispositivos del §11.9, quedan fuera del criterio de la app móvil: no hay que cerrarlas para probar el QR y el BLE en los teléfonos, y este trabajo no las resuelve con el equipo de API.
 
-1. **Compatibilidad real:** la rotación BLE de 15 s ya tiene una muestra parcial (§11.6). El 27 de octubre de 2026 el kiosco Android mostró el QR y los receptores Android e iOS lo leyeron; esa pasada no tiene serie. Falta anotar el par QR + BLE junto, y siguen pendientes otros modelos, otros locales y la sesión de horas. El relato está en [`results/INFORME_FINAL.md`](../results/INFORME_FINAL.md).
+1. **Compatibilidad real:** la rotación BLE de 15 s ya tiene una muestra parcial (§11.6). El [estado del proyecto](../results/ESTADO.md) registra la lectura preliminar del QR y las pruebas pendientes en hardware. Sigue pendiente ampliar la muestra a otros modelos, otros locales y sesiones de varias horas.
 2. **Contrato QR/BLE definitivo:** algoritmos, longitudes, codificación, UUID, `step`, tolerancia de borde, versiones, vectores de prueba y comportamiento ante relojes desfasados.
 3. **Reloj del kiosco:** hardware RTC concreto, estrategia de calibración, política de deriva máxima y reacción a reinicio sin hora válida.
 4. **Offline:** representación contractual de captura histórica y de eventos observados, redondeo de `step`, criterio exacto de caducidad de 72 h y vía para casos extemporáneos.
@@ -565,4 +505,4 @@ Este informe sintetiza:
 
 ## Instrucción recomendada para continuar en un chat limpio
 
-> Este Markdown es el documento maestro de referencia del sistema de asistencia municipal. Tomalo como contexto vigente y preservá la diferencia entre **definido**, **propuesto**, **por validar** y **pendiente**. El sistema utiliza QR y BLE rotativos cada 15 segundos, no usa GPS en ninguna etapa, admite kioscos Android fijos/móviles y empleados con Android/iOS, y busca simplicidad y robustez antes que infalibilidad. No conviertas una hipótesis técnica en funcionalidad comprobada. El trabajo de este repositorio es la app móvil: no decidas ni pruebes la API. La etapa actual simula QR y BLE en el dispositivo con un secreto mock (§11.9). El receptor escucha de corrido hasta 15 segundos y corta al primer par válido (§3.2). Las conclusiones de la demo están en [`results/INFORME_FINAL.md`](../results/INFORME_FINAL.md). Si se toman nuevas decisiones de diseño, actualizá este documento como fuente de verdad.
+> Usa este documento como referencia de diseño. Distingue entre lo definido, lo propuesto, lo que requiere validación y lo pendiente. Consulta el [estado del proyecto](../results/ESTADO.md) para identificar la etapa actual y las verificaciones. Sigue el alcance de [AGENTS.md](../AGENTS.md). Si cambia el diseño, actualiza esta especificación.

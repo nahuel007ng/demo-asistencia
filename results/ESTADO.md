@@ -1,6 +1,91 @@
 # Estado del proyecto — Sistema de asistencia municipal
 
-Cierre de la primera demo BLE, 25 de octubre de 2026. Este texto une el diseño del sistema con lo que el laboratorio midió. No reemplaza ninguna de las dos fuentes.
+## Verificación del modo claro/oscuro SFVC, isologotipo separado y barra flotante
+
+El 9 de diciembre de 2026 se eliminó la caja detrás de la barra inferior blanca para que el contenido fluya por detrás en `Marcar` y `Perfil`. Se separó el isologotipo en la parte superior y se centró verticalmente el bloque de marcación. Se suavizó la transición de la gota Liquid Glass con un resorte continuo y deformación ligada a la velocidad. Se agregó el modo claro/oscuro según `branding-software-sfvc.md` con un interruptor Liquid Glass en la parte superior izquierda y persistencia local.
+
+Pasaron las pruebas del núcleo, las pruebas unitarias de ambas variantes Android y las tres pruebas instrumentadas de `VerificacionMarcaciones` en `Pixel_4` con Android 16 (variantes `laboratorio` e `integracion`). Las pruebas comprobaron la separación vertical del isologotipo, el cambio entre modo oscuro y claro, la persistencia de la preferencia al reiniciar la app y las capturas visuales de ambos temas.
+
+En `Pixel_4` con animaciones a 1× y sin grabar pantalla se repitieron tres pasadas de 20 cambios `Marcar ↔ Perfil` con `dumpsys gfxinfo`:
+
+| Recorrido | P50 | P95 | P99 | Cuadros fuera de plazo | Cuadros fuera de plazo (`legacy`) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Marcar ↔ Perfil (barra flotante y gota continua) | 24 ms | 30 ms | 34 ms | 6,96 % | 75,22 % |
+
+Queda pendiente medir la fluidez en un teléfono físico.
+
+## Verificación de la barra blanca Liquid Glass y optimización de Android
+
+El 9 de diciembre de 2026 se separó la barra inferior de Android en una cápsula blanca flotante con bordes redondeados y gota Liquid Glass. Las pestañas eliminaron el sombreado rectangular al presionar y mantuvieron el fondo blanco sin cambio de color. La gota se desliza y expande entre `Marcar` y `Perfil` al tocar o arrastrar horizontalmente.
+
+Se eliminaron las recomposiciones periódicas en reposo, el montaje destructivo de pestañas, los envoltorios `FondoCristal` sin botones, la recompilación repetida de shaders y el análisis QR en el hilo principal.
+
+Pasaron las pruebas del núcleo, las pruebas unitarias de ambas variantes Android y las tres pruebas instrumentadas de `VerificacionMarcaciones` en `Pixel_4` con Android 16. La prueba táctil comprobó que la barra blanca mantiene su color durante una pulsación sostenida (`ACTION_DOWN`) y que la pestaña inactiva queda oculta para accesibilidad. El arrastre horizontal sobre la barra cambió entre `Marcar` y `Perfil`.
+
+En el mismo emulador `Pixel_4` con animaciones a 1× y sin grabar pantalla se repitieron tres pasadas de `dumpsys gfxinfo`:
+
+| Recorrido | P95 anterior | P95 nuevo | Cuadros fuera de plazo nuevos | Cuadros fuera de plazo (`legacy`) |
+| --- | ---: | ---: | ---: | ---: |
+| Marcar ↔ Perfil (20 cambios) | 451,44 ms | 34 ms | 5,19 % | 80,64 % (antes 77,92 %) |
+| Abrir y cancelar el escáner (10 ciclos) | 61,41 ms | 150 ms | 14,84 % | 85,60 % (antes 95,45 %) |
+
+En `Marcar ↔ Perfil`, el `P95` varió entre `32` y `57 ms` y el `P50` quedó en `22 ms`. En el escáner, el `P50` quedó en `25 ms` sobre `239` a `257` cuadros medidos por pasada (la medición previa solo había registrado entre `19` y `22` cuadros válidos). Queda pendiente medir la fluidez en un teléfono físico.
+
+## Verificación de la refracción y la lente de navegación
+
+El 9 de diciembre de 2026 pasaron las pruebas unitarias y las tres instrumentadas de cada variante Android en un Pixel 4 virtual con Android 36.1. La prueba de refracción cambió el color del fondo durante la ejecución. Confirmó que el botón tomó el color nuevo y desplazó el borde entre los colores. La revisión en el emulador comprobó el cambio entre Marcar y Perfil y la posición de la lente durante el recorrido.
+
+Android activa la refracción a partir de Android 13. En versiones anteriores usa un fondo translúcido y conserva el desplazamiento de la selección. La preferencia de movimiento reducido aplica el cambio de posición sin animación.
+
+En iOS 26 la app usa Liquid Glass en los botones y la barra nativa de pestañas. En versiones anteriores los botones usan el material translúcido de SwiftUI. Compilaron las dos variantes y pasaron 22 pruebas de lógica. Queda pendiente la revisión visual en un iPhone.
+
+## Verificación del acabado de cristal de los botones
+
+El 9 de diciembre de 2026 pasaron 26 pruebas del núcleo y 33 pruebas unitarias por variante Android. En un Pixel 4 virtual con Android 36.1 pasaron las tres pruebas instrumentadas por variante. La prueba táctil comprobó que el borde se retrae al presionar, que el botón recupera el relieve al cancelar el toque y que una pulsación completa ejecuta una sola acción. La revisión manual comparó los dos estados del botón y comprobó el recorrido de Marcar y Cancelar en el escáner.
+
+En iOS pasaron 22 pruebas de lógica. SwiftPM y xtool compilaron ambas variantes. Queda pendiente la revisión visual en un iPhone.
+
+## Verificación de los colores del calendario y del isologotipo
+
+El 9 de diciembre de 2026 pasaron 26 pruebas del núcleo, 32 pruebas unitarias por variante Android y 2 pruebas instrumentadas por variante en un Pixel 4 virtual con Android 36.1. La revisión manual comprobó el isologotipo centrado debajo de los accesos de prueba, el calendario sin título ni símbolos, los gestos entre meses y el detalle de una licencia. Un caso de prueba mostró una tardanza, un feriado y una licencia en tres sectores del mismo día.
+
+El calendario usa el celeste institucional `#45B5DB` para las licencias aprobadas. Usa el magenta `#E77ABE` para los feriados. Queda por cotejar el magenta con el valor oficial de la marca.
+
+En iOS pasaron 21 pruebas de lógica. SwiftPM y xtool compilaron ambas variantes. Queda pendiente la revisión manual en un iPhone.
+
+## Verificación del rediseño del perfil
+
+El 9 de diciembre de 2026 pasaron 26 pruebas unitarias de `:core` y 31 pruebas unitarias por variante de Android. En un Pixel 7 virtual con Android 36, la revisión manual comprobó los accesos de Kiosco y Laboratorio, el retrato, el desplazamiento entre meses, el límite de diciembre y el detalle de una licencia. El servicio Bluetooth de ese emulador falló al iniciar. En un Pixel 4 virtual con Android 36.1 pasaron las dos pruebas instrumentadas por variante. Las pruebas cubrieron el historial, los resultados del escaneo, el acceso al perfil, el cambio de mes y el reintento de la consulta de asistencia.
+
+En iOS pasaron las 20 pruebas de lógica. SwiftPM y xtool compilaron ambas variantes e incluyeron el retrato en sus paquetes. Queda pendiente la revisión manual en un iPhone. La API del ambiente de integración devolvió `404` en `/v1/meta`. Queda pendiente comprobar los datos reales del perfil y la foto de la cuenta.
+
+### Retrato de demostración
+
+El retrato ficticio se generó con la herramienta integrada ImageGen. Se guardó en los recursos de [Android](../android/app/src/main/res/drawable-nodpi/retrato_juan_perez.jpg) y de [iOS](../ios/MunicipalBleLab/IdentidadMunicipal.xcassets/retrato_juan_perez.imageset/retrato_juan_perez.jpg).
+
+> Fotografía cuadrada para el avatar de una app municipal. Retrato corporativo realista de un empleado argentino ficticio llamado Juan Perez, de unos 35 años, cabello oscuro corto, camisa azul lisa y expresión amable natural. Cabeza centrada, hombros visibles, encuadre holgado para recorte circular, luz de ventana suave y fondo azul grisáceo liso. Una persona. Sin texto, sin logos y sin marcas de agua.
+
+## Verificación del perfil del agente
+
+El 9 de diciembre de 2026 pasaron las pruebas unitarias y las instrumentadas de ambas variantes Android en un Pixel 7 virtual con Android 36. La prueba comprobó el acceso al perfil, el reintento de asistencia con licencias disponibles y el detalle de un día. En la revisión manual pasaron los gestos entre meses, el límite de diciembre, el detalle de una licencia futura y la consulta de los estados de licencia. Estas pruebas usaron datos ficticios.
+
+En iOS pasaron 20 pruebas de lógica en WSL. SwiftPM y xtool generaron ambas variantes. Queda pendiente la revisión manual en el iPhone 11 porque el equipo no detectó el teléfono. La verificación con datos reales depende de las rutas del [contrato de perfil](../protocol/CONTRATO_PERFIL.md). Durante la compilación, la URL configurada del ambiente de pruebas devolvió `404` en `/v1/meta`.
+
+## Verificación de la interfaz móvil
+
+El 8 de diciembre de 2026 pasaron las pruebas unitarias de Android y la prueba instrumentada de ambas variantes en un Pixel 7 virtual con Android 36. La prueba usó un perfil y registros locales de prueba. Reprodujo el fallo con la cámara del emulador y el verde con un par QR y BLE controlado. La revisión manual en el emulador cubrió el arranque, el historial, el marco del escáner, la cancelación, el regreso desde segundo plano y el aviso del segundo vencimiento.
+
+En iOS pasaron 16 pruebas de lógica en WSL. SwiftPM y xtool generaron las variantes de laboratorio e integración. Queda pendiente la revisión en el iPhone 11 con un kiosco Android. El equipo de pruebas no detectó el teléfono.
+
+## Implementación del contrato de fichada
+
+El perfil productivo y el flujo de fichada están integrados como componentes del kiosco y los receptores, junto con el módulo Go para la API municipal. Las variantes móviles de integración usan el flujo de alta y sesión del ambiente de pruebas. Los pasos de compilación y uso están en el [README](../README.md). Queda por verificar el recorrido con un kiosco y receptores físicos contra ese ambiente.
+
+Pasaron las pruebas y Lint de Android y la compilación de depuración en ambas plataformas. La compilación iOS se hizo con SwiftPM y xtool. En Go pasaron las pruebas del contrato. PostgreSQL 16 local, con datos sintéticos, confirmó el reenvío idempotente, la restricción de ventana bajo concurrencia y el límite de intentos.
+
+## Cierre del laboratorio BLE
+
+Primera demo BLE, 25 de octubre de 2026. Esta sección une el diseño del sistema con lo que el laboratorio midió.
 
 - Diseño: [`assets/Especificacion_Sistema_Asistencia_Municipal.md`](../assets/Especificacion_Sistema_Asistencia_Municipal.md)
 - Mediciones: [`results/INFORME.md`](INFORME.md)
@@ -36,7 +121,7 @@ La simulación dentro de la app es:
 
 Es el laboratorio nativo que la especificación pide en el §11 antes de afirmar compatibilidad. Android emite y recibe. iOS solo recibe. La demo ya medida usa como identificador el índice de la ventana UTC, el mismo en los dos teléfonos, para clasificar cada paquete sin criptografía.
 
-No es la aplicación de asistencia del municipio. No hay usuarios, base municipal ni llamada a una API. El QR y el secreto mock están en la app: el kiosco Android los muestra y el receptor, Android o iOS, ficha contra el mock del teléfono. El 27 de octubre de 2026 el QR se vio en el kiosco Android y lo leyeron el receptor Android y el iOS. Esa pasada no tiene serie ni exportación. El relato está en [`INFORME_FINAL.md`](INFORME_FINAL.md).
+El kiosco Android muestra el QR de laboratorio. El receptor Android o iOS valida la ficha con el mock del teléfono.
 
 ## Qué cerró la demo
 
@@ -128,7 +213,7 @@ Ese valor BLE entra en el `uint32` del anuncio de 9 bytes que ya se midió. El m
 
 Un par es válido si el QR trae ese `kiosco_id`, el token es el TOTP de su `step`, el BLE es el valor de ese `step` o de uno contiguo, y el `step` está a lo sumo a una ventana del reloj del teléfono. Así una foto vieja no pasa, y una lectura en el cambio de ventana sí. Antes de probar en hardware, el reloj del kiosco y el del receptor tienen que estar a menos de unos 15 segundos. Si difieren un minuto, el ensayo falla aunque la radio esté bien.
 
-Los 15 segundos de espera empiezan cuando la persona inicia la fichada, con la cámara y el BLE a la vez, y terminan al primer par válido. Este corte no pide entrada ni salida, legajo ni firma, y no arma una cola para un servidor. Si el mock acepta, la pantalla dice `Ingreso correcto` y muestra el texto del QR, el identificador BLE y la ventana.
+Los 15 segundos de espera empiezan cuando la persona inicia la fichada, con la cámara y el BLE a la vez, y terminan al primer par válido. El ensayo muestra el resultado junto con el texto del QR, el identificador BLE y la ventana. El [README](../README.md) describe la interfaz actual.
 
 En Android el modo Kiosco está en el emisor. Deja la radio en BLE propio, Reiniciar, 15 segundos, 100 ms y no conectable. El modo que anuncia el índice de ventana sigue en iBeacon y en BLE propio. En el receptor, Android e iOS, el botón Fichar abre la cámara y el BLE propio. La serie de capturas de 5 segundos no se usa para esa fichada. Kiosco y receptor exportan el mismo CSV y JSON. `qr_shown` y `checkin` quedan en ese registro.
 
@@ -136,5 +221,19 @@ En Android el modo Kiosco está en el emisor. Deja la radio en BLE propio, Reini
 
 1. Hecho en la app: el kiosco Android genera el QR y el BLE con el secreto mock, y reinicia el anuncio en cada ventana de 15 segundos.
 2. Hecho en la app: el receptor de Android y el de iOS leen el QR junto con el BLE propio.
-3. Hecho en Kotlin y en Swift, contra `protocol/fixtures/simulation.json`, antes de abrir la cámara. En esta máquina corrió `:core:test`. Los XCTest de Swift quedaron escritos y no se ejecutaron: no hay Mac.
-4. Lectura preliminar del 27 de octubre de 2026: el kiosco Android mostró el QR y los receptores Android e iOS lo leyeron. No hay serie contada ni exportación de esa pasada. Sigue pendiente anotar el par QR + BLE en un mismo gesto, el corte al primer par válido, el reintento y la sugerencia de asistencia asistida, con los relojes a menos de unos 15 segundos. El relato está en [`INFORME_FINAL.md`](INFORME_FINAL.md).
+3. Hecho en Kotlin y en Swift, contra `protocol/fixtures/simulation.json`, antes de abrir la cámara. En esta máquina corrió `:core:test`; sigue sin haber Mac local. Desde el 28 de octubre de 2026, el flujo de CI ejecuta también XCTest en un simulador iOS de GitHub. Los resultados y reportes de cada revisión están en su PR; no prueban BLE ni cámara físicos. El flujo de trabajo está en [CONTRIBUTING.md](../CONTRIBUTING.md).
+4. El [informe de la demo](INFORME_FINAL.md) registra la lectura preliminar del QR. Falta registrar en hardware la lectura conjunta del par QR + BLE, el corte al primer par válido, el reintento y la sugerencia de asistencia asistida. Para esta prueba, usa el modo de simulación y sincroniza los relojes según lo indicado en la sección anterior.
+5. La verificación solicitada tras corregir Android Lint cubre, en una instalación nueva de Android API 31 o superior, la solicitud conjunta de ubicación precisa y aproximada: conceder precisa y probar receptor BLE y cámara; conceder solo aproximada debe mantener la solicitud de precisa. El 28 de octubre de 2026, el propietario confirmó que las pruebas de los últimos cambios pasaron en Android e iOS y se dio por cerrada la verificación pendiente del PR de CI. Es una confirmación del propietario, sin nuevas trazas ni detalle de dispositivos adjuntos; no cambia las mediciones del laboratorio. El GPS no se incorpora a la fichada.
+
+## Fluidez de la interfaz en Android
+
+El 9 de diciembre de 2026 se comparó el APK de laboratorio anterior con el APK optimizado en el mismo emulador Pixel 4 con Android 36.1. Cada versión tuvo tres pasadas. Cada pasada tuvo 20 cambios de pestaña y 10 ciclos de apertura y cancelación del escáner. Las animaciones estaban a 1×. La medición usó `dumpsys gfxinfo` sin grabar la pantalla.
+
+| Recorrido | P95 anterior | P95 optimizado | Cuadros fuera de plazo antes | Cuadros fuera de plazo después |
+| --- | ---: | ---: | ---: | ---: |
+| Marcar ↔ Perfil | 539,13 ms | 451,44 ms | 79,87 % | 77,92 % |
+| Abrir y cancelar el escáner | 69,12 ms | 61,41 ms | 100 % | 95,45 % |
+
+La tabla muestra las medianas de las tres pasadas. En las pestañas, el P95 optimizado varió entre 401,31 y 809,37 ms. La muestra del escáner tuvo entre 19 y 22 cuadros válidos por pasada y cubre la apertura y la cancelación. Queda pendiente medir la fluidez en un teléfono.
+
+En el emulador, el fondo se vio continuo entre la pantalla, la barra de pestañas y la navegación del sistema. Se comprobó con gestos y con tres botones. La lente pasó por ambos íconos y el escáner volvió a Marcar al cancelar. Las variantes de laboratorio e integración pasaron las pruebas unitarias y las pruebas instrumentadas de marcaciones.

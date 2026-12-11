@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>es</string>
+	<key>AsistenciaOrigenPruebas</key>
+	<string>$(ASISTENCIA_ORIGEN_PRUEBAS)</string>
 	<key>CFBundleDisplayName</key>
 	<string>BLE Lab</string>
 	<key>CFBundleExecutable</key>
@@ -25,7 +27,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>BLE Lab lee el QR del kiosco para armar la fichada de laboratorio. No guarda la imagen.</string>
+	<string>BLE Lab lee el QR del kiosco para armar la marcación de laboratorio. No guarda la imagen.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>BLE Lab escanea anuncios Bluetooth de baja energía para medir la recepción de identificadores rotativos. No se conecta a dispositivos ni transmite datos.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
@@ -37,8 +39,19 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>helvetica_neue_roman.otf</string>
+		<string>helvetica_neue_medium.otf</string>
+		<string>helvetica_neue_bold.otf</string>
+	</array>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<key>UIColorName</key>
+		<string>fondo_municipal</string>
+	</dict>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

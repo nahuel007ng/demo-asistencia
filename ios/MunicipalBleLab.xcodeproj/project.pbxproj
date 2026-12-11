@@ -21,7 +21,25 @@
 		F1000000000000000000000C /* LabController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000000000000C /* LabController.swift */; };
 		F1000000000000000000000D /* LabScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000000000000D /* LabScreen.swift */; };
 		F10000000000000000000011 /* Simulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000011 /* Simulation.swift */; };
+		F10000000000000000000031 /* ProductionEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000031 /* ProductionEvidence.swift */; };
+		F10000000000000000000032 /* ProductionCheckIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000032 /* ProductionCheckIns.swift */; };
+		F10000000000000000000061 /* HistorialMarcaciones.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000061 /* HistorialMarcaciones.swift */; };
+		F10000000000000000000062 /* PerfilAgente.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000062 /* PerfilAgente.swift */; };
 		F10000000000000000000012 /* QrScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000012 /* QrScanner.swift */; };
+		F10000000000000000000063 /* PantallaPerfil.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000063 /* PantallaPerfil.swift */; };
+		F10000000000000000000013 /* CheckInScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000013 /* CheckInScreen.swift */; };
+		F10000000000000000000033 /* ProductionAttendanceScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000033 /* ProductionAttendanceScreen.swift */; };
+		F10000000000000000000034 /* ResultadoFichada.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000034 /* ResultadoFichada.swift */; };
+		F10000000000000000000035 = {isa = PBXBuildFile; fileRef = FF0000000000000000000035; };
+		F10000000000000000000036 = {isa = PBXBuildFile; fileRef = FF0000000000000000000036; };
+		F10000000000000000000037 = {isa = PBXBuildFile; fileRef = FF0000000000000000000037; };
+		F10000000000000000000038 = {isa = PBXBuildFile; fileRef = FF0000000000000000000038; };
+		F10000000000000000000039 = {isa = PBXBuildFile; fileRef = FF0000000000000000000039; };
+		F10000000000000000000014 /* MunicipalChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000014 /* MunicipalChrome.swift */; };
+		F10000000000000000000021 /* helvetica_neue_roman.otf in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000021 /* helvetica_neue_roman.otf */; };
+		F10000000000000000000022 /* helvetica_neue_medium.otf in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000022 /* helvetica_neue_medium.otf */; };
+		F10000000000000000000023 /* helvetica_neue_bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000023 /* helvetica_neue_bold.otf */; };
+		F10000000000000000000030 = {isa = PBXBuildFile; fileRef = FF0000000000000000000030; };
 		F1000000000000000000000E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FF000000000000000000000E /* PrivacyInfo.xcprivacy */; };
 		F10000000000000000000010 /* LabCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0000000000000000000010 /* LabCoreTests.swift */; };
 		F100000000000000000000C1 /* CoreLocation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FF00000000000000000000C1 /* CoreLocation.framework */; };
@@ -54,7 +72,25 @@
 		FF000000000000000000000C /* LabController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabController.swift; sourceTree = "<group>"; };
 		FF000000000000000000000D /* LabScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabScreen.swift; sourceTree = "<group>"; };
 		FF0000000000000000000011 /* Simulation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Simulation.swift; sourceTree = "<group>"; };
+		FF0000000000000000000031 /* ProductionEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionEvidence.swift; sourceTree = "<group>"; };
+		FF0000000000000000000032 /* ProductionCheckIns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionCheckIns.swift; sourceTree = "<group>"; };
+		FF0000000000000000000061 /* HistorialMarcaciones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorialMarcaciones.swift; sourceTree = "<group>"; };
+		FF0000000000000000000062 /* PerfilAgente.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerfilAgente.swift; sourceTree = "<group>"; };
 		FF0000000000000000000012 /* QrScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrScanner.swift; sourceTree = "<group>"; };
+		FF0000000000000000000063 /* PantallaPerfil.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantallaPerfil.swift; sourceTree = "<group>"; };
+		FF0000000000000000000013 /* CheckInScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInScreen.swift; sourceTree = "<group>"; };
+		FF0000000000000000000033 /* ProductionAttendanceScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionAttendanceScreen.swift; sourceTree = "<group>"; };
+		FF0000000000000000000034 /* ResultadoFichada.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultadoFichada.swift; sourceTree = "<group>"; };
+		FF0000000000000000000035 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SesionAsignada.swift; sourceTree = "<group>"; };
+		FF0000000000000000000036 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantallaIntegracion.swift; sourceTree = "<group>"; };
+		FF0000000000000000000037 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PruebasIntegracion/SesionAsignadaTests.swift; sourceTree = SOURCE_ROOT; };
+		FF0000000000000000000038 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentidadVisual.swift; sourceTree = "<group>"; };
+		FF0000000000000000000039 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PruebasIntegracion/IdentidadVisualTests.swift; sourceTree = SOURCE_ROOT; };
+		FF0000000000000000000014 /* MunicipalChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MunicipalChrome.swift; sourceTree = "<group>"; };
+		FF0000000000000000000021 /* helvetica_neue_roman.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "helvetica_neue_roman.otf"; sourceTree = "<group>"; };
+		FF0000000000000000000022 /* helvetica_neue_medium.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "helvetica_neue_medium.otf"; sourceTree = "<group>"; };
+		FF0000000000000000000023 /* helvetica_neue_bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "helvetica_neue_bold.otf"; sourceTree = "<group>"; };
+		FF0000000000000000000030 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = IdentidadMunicipal.xcassets; sourceTree = "<group>"; };
 		FF000000000000000000000E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		FF000000000000000000000F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FF0000000000000000000010 /* LabCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabCoreTests.swift; sourceTree = "<group>"; };
@@ -106,6 +142,8 @@
 				EE0000000000000000000006 /* UI */,
 				FF000000000000000000000F /* Info.plist */,
 				FF000000000000000000000E /* PrivacyInfo.xcprivacy */,
+				FF0000000000000000000030,
+				EE000000000000000000000A /* Fonts */,
 			);
 			path = MunicipalBleLab;
 			sourceTree = "<group>";
@@ -121,6 +159,11 @@
 				FF0000000000000000000007 /* Metrics.swift */,
 				FF0000000000000000000008 /* SessionExport.swift */,
 				FF0000000000000000000011 /* Simulation.swift */,
+				FF0000000000000000000031 /* ProductionEvidence.swift */,
+				FF0000000000000000000032 /* ProductionCheckIns.swift */,
+				FF0000000000000000000061 /* HistorialMarcaciones.swift */,
+				FF0000000000000000000062 /* PerfilAgente.swift */,
+				FF0000000000000000000035,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -148,14 +191,33 @@
 			children = (
 				FF000000000000000000000D /* LabScreen.swift */,
 				FF0000000000000000000012 /* QrScanner.swift */,
+				FF0000000000000000000063 /* PantallaPerfil.swift */,
+				FF0000000000000000000013 /* CheckInScreen.swift */,
+				FF0000000000000000000033 /* ProductionAttendanceScreen.swift */,
+				FF0000000000000000000034 /* ResultadoFichada.swift */,
+				FF0000000000000000000036,
+				FF0000000000000000000038,
+				FF0000000000000000000014 /* MunicipalChrome.swift */,
 			);
 			path = UI;
+			sourceTree = "<group>";
+		};
+		EE000000000000000000000A /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				FF0000000000000000000021 /* helvetica_neue_roman.otf */,
+				FF0000000000000000000022 /* helvetica_neue_medium.otf */,
+				FF0000000000000000000023 /* helvetica_neue_bold.otf */,
+			);
+			path = Fonts;
 			sourceTree = "<group>";
 		};
 		EE0000000000000000000007 /* MunicipalBleLabTests */ = {
 			isa = PBXGroup;
 			children = (
 				FF0000000000000000000010 /* LabCoreTests.swift */,
+				FF0000000000000000000037,
+				FF0000000000000000000039,
 			);
 			path = MunicipalBleLabTests;
 			sourceTree = "<group>";
@@ -260,6 +322,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				F1000000000000000000000E /* PrivacyInfo.xcprivacy in Resources */,
+				F10000000000000000000021 /* helvetica_neue_roman.otf in Resources */,
+				F10000000000000000000022 /* helvetica_neue_medium.otf in Resources */,
+				F10000000000000000000023 /* helvetica_neue_bold.otf in Resources */,
+				F10000000000000000000030,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -284,7 +350,19 @@
 				F1000000000000000000000C /* LabController.swift in Sources */,
 				F1000000000000000000000D /* LabScreen.swift in Sources */,
 				F10000000000000000000011 /* Simulation.swift in Sources */,
+				F10000000000000000000031 /* ProductionEvidence.swift in Sources */,
+				F10000000000000000000032 /* ProductionCheckIns.swift in Sources */,
+				F10000000000000000000061 /* HistorialMarcaciones.swift in Sources */,
+				F10000000000000000000062 /* PerfilAgente.swift in Sources */,
+				F10000000000000000000035,
 				F10000000000000000000012 /* QrScanner.swift in Sources */,
+				F10000000000000000000063 /* PantallaPerfil.swift in Sources */,
+				F10000000000000000000013 /* CheckInScreen.swift in Sources */,
+				F10000000000000000000033 /* ProductionAttendanceScreen.swift in Sources */,
+				F10000000000000000000034 /* ResultadoFichada.swift in Sources */,
+				F10000000000000000000036,
+				F10000000000000000000038,
+				F10000000000000000000014 /* MunicipalChrome.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -293,6 +371,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				F10000000000000000000010 /* LabCoreTests.swift in Sources */,
+				F10000000000000000000037,
+				F10000000000000000000039,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
